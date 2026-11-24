@@ -1,0 +1,145 @@
+@startuml DER_Plataforma_Proyectos_Finales_TSSI_TUP
+!theme plain
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam entity {
+  BackgroundColor #F8F9FA
+  BorderColor #444444
+}
+
+entity "ROL" as rol {
+  * id_rol : INT <<PK>>
+  --
+  * nombre : VARCHAR(50) <<UK>>
+}
+
+entity "ESTADO" as estado {
+  * id_estado : INT <<PK>>
+  --
+  * nombre : VARCHAR(20) <<UK>>  
+  ' pendiente | aprobado | rechazado
+}
+
+entity "USUARIO" as usuario {
+  * id_usuario : INT <<PK>>
+  --
+  * id_rol : INT <<FK>>
+  * id_estado_cuenta : INT <<FK>>
+  * nombre : VARCHAR(80)
+  * apellido : VARCHAR(80)
+  * email : VARCHAR(120) <<UK>>
+  * password_hash : VARCHAR(255)
+  * fecha_registro : DATETIME
+}
+
+entity "PERFIL_ESTUDIANTE" as perfil {
+  * id_perfil : INT <<PK>>
+  --
+  * id_usuario : INT <<FK, UK>>
+  biografia : TEXT
+  linkedin_url : VARCHAR(255)
+  github_url : VARCHAR(255)
+  * perfil_publico : BOOLEAN
+}
+
+entity "CATEGORIA" as categoria {
+  * id_categoria : INT <<PK>>
+  --
+  * nombre : VARCHAR(80) <<UK>>
+}
+
+entity "ESTADO_PUBLICACION" as estado_publicacion {
+  * id_estado_publicacion : INT <<PK>>
+  --
+  * nombre : VARCHAR(20) <<UK>>
+  ' borrador | en_revision | observado | aprobado | rechazado
+}
+
+entity "PROYECTO" as proyecto {
+  * id_proyecto : INT <<PK>>
+  --
+  * id_creador : INT <<FK>>
+  id_categoria : INT <<FK>>
+  id_revisor : INT <<FK>>  
+  ' docente/admin que tomó la última decisión
+  * id_estado_publicacion : INT <<FK>>
+  * publico : BOOLEAN
+  ' se muestra en el catálogo público / se oculta el repo o código de la publicación
+  * titulo : VARCHAR(150)
+  * descripcion : TEXT
+  * integrantes : TEXT  
+  ' una línea por integrante: "Nombre Apellido — Rol"
+  * anio : INT
+  enlace_repositorio : VARCHAR(255)
+  enlace_demo : VARCHAR(255)  
+  ' demo o página en producción
+  * autoriza_codigo : BOOLEAN
+  * autoriza_autoria : BOOLEAN
+  * fecha_creacion : DATETIME
+  fecha_envio_revision : DATETIME
+  fecha_revision : DATETIME
+  comentarios_revision : TEXT
+}
+
+entity "PERFIL_VINCULADO" as vinculo {
+  * id_proyecto : INT <<PK, FK>>
+  * id_perfil : INT <<PK, FK>>
+  --
+  * estado : INT <<FK>>  
+  * fecha_invitacion : DATETIME
+  fecha_respuesta : DATETIME
+}
+
+entity "TECNOLOGIA" as tecnologia {
+  * id_tecnologia : INT <<PK>>
+  --
+  * nombre : VARCHAR(60) <<UK>>
+}
+
+entity "PROYECTO_TECNOLOGIA" as proyecto_tecnologia {
+  * id_proyecto : INT <<PK, FK>>
+  * id_tecnologia : INT <<PK, FK>>
+}
+
+entity "MULTIMEDIA" as multimedia {
+  * id_multimedia : INT <<PK>>
+  --
+  * id_proyecto : INT <<FK>>
+  * url : VARCHAR(255)
+  * orden : INT
+  * es_portada : BOOLEAN
+}
+
+entity "LOG" as log {
+  * id_log : BIGINT <<PK>>
+  --
+  id_usuario : INT <<FK>>  
+  ' quién hizo la acción; nulo si fue el sistema
+  * accion : VARCHAR(50)  
+  ' ej.: proyecto_enviado_revision, visibilidad_cambiada
+  * entidad : VARCHAR(30)  
+  ' usuario | proyecto | perfil_vinculado
+  * id_entidad : INT  
+  ' id del registro afectado (sin FK, para sobrevivir a borrados)
+  detalle : TEXT  
+  ' valor anterior y nuevo, motivo, comentarios
+  * fecha : DATETIME
+}
+
+rol ||--o{ usuario : "tiene"
+estado ||--o{ usuario : "define"
+usuario ||--o| perfil : "posee"
+usuario ||--o{ proyecto : "crea"
+usuario |o--o{ proyecto : "revisa"
+usuario |o--o{ log : "realiza"
+estado_publicacion ||--o{ proyecto : "define"
+perfil ||--o{ vinculo : "acepta"
+proyecto ||--o{ vinculo : "invita"
+estado ||--o{ vinculo : "define"
+categoria |o--o{ proyecto : "clasifica"
+proyecto ||--o{ multimedia : "contiene"
+proyecto ||--o{ proyecto_tecnologia : "usa"
+tecnologia ||--o{ proyecto_tecnologia : "participa"
+
+@enduml
