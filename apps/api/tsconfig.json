@@ -22,6 +22,7 @@
   },
   "watchOptions": {
     "watchFile": "fixedPollingInterval",
-    "watchDirectory": "fixedPollingInterval"
+    "watchDirectory": "fixedPollingInterval",
+    "excludeDirectories": ["**/node_modules", "dist"]
   }
 }
