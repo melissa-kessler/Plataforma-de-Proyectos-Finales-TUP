@@ -2,8 +2,12 @@ import { Module } from '@nestjs/common';
 import { createObserveModule } from '@nestjs/observe';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthenticationModule } from '@nestjs/authentication';
+import { AuthorizationModule } from '@nestjs/authorization';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { UsersModule } from './users/users.module';
+import { AuthModule } from './auth/auth.module';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -37,6 +41,20 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         synchronize: configService.get<string>('NODE_ENV') !== 'production',
       }),
     }),
+    AuthenticationModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        accessToken: {
+          key: configService.getOrThrow<string>('JWT_SECRET'),
+          issuer: 'platform-projects-api',
+          audience: 'platform-projects-web',
+          ttl: '15m',
+        },
+      }),
+    }),
+    AuthorizationModule.forRoot(),
+    UsersModule,
+    AuthModule,
   ],
   controllers: [AppController],
   providers: [AppService],
