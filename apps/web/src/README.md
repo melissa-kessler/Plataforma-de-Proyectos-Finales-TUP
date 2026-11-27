@@ -10,6 +10,9 @@ Copiá el contenido de `src/` de este zip dentro del `src/` de tu proyecto (si t
 ```
 src/
 ├── app/                         ← PÁGINAS (cada carpeta = una URL)
+│   ├── (public)/                ← páginas públicas; el nombre entre paréntesis NO aparece en la URL
+│   │   ├── layout.tsx           ← encabezado + pie compartidos
+│   │   └── page.tsx             ← landing ("/")
 │   ├── globals.css              ← ya existe; ver "Configuración" abajo
 │   ├── tokens.css               ← colores, radios y sombras del diseño
 │   └── ui-kit/                  ← catálogo visual de componentes (localhost:3000/ui-kit)
@@ -54,7 +57,8 @@ src/
    // y en tokens.css cambiá --font-sans por: var(--font-inter), system-ui, sans-serif
    ```
 4. El alias `@/` apunta a `src/` (create-next-app lo configura por defecto en `tsconfig.json`: `"paths": { "@/*": ["./src/*"] }`).
-5. Probalo: `npm run dev` y abrí `http://localhost:3000/ui-kit`.
+5. Borrá el `src/app/page.tsx` que trae create-next-app: la landing ahora es `src/app/(public)/page.tsx` (si quedan los dos, Next.js da error por ruta duplicada).
+6. Probalo: `npm run dev` y abrí `http://localhost:3000/ui-kit`.
 
 ## Cómo se importa
 

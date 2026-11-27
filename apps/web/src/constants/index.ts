@@ -33,6 +33,14 @@ export const SITE = {
     "Plataforma de Proyectos Finales de la Tecnicatura Universitaria en Programación.",
 } as const;
 
+/** Enlaces de la franja superior. Reemplazá "#" por las URLs institucionales reales. */
+export const TOP_BAR_LINKS = [
+  { label: "Aulas Virtuales ↗", href: "#" },
+  { label: "Acceso Alumnos ↗", href: "#" },
+  { label: "Contacto", href: "#" },
+  { label: "Ir a UTN.BA ↗", href: "#" },
+] as const;
+
 /* ───────────── Roles (RF-002, RF-009) ───────────── */
 export const ROLES = ["alumno", "docente", "admin"] as const;
 export type Role = (typeof ROLES)[number];
