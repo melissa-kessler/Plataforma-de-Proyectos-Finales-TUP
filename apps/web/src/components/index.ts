@@ -57,6 +57,8 @@ export { SectionHeading } from "./layout/SectionHeading";
 export { DashboardLayout } from "./layout/DashboardLayout";
 export { SplitAuthLayout } from "./layout/SplitAuthLayout";
 export { SiteLayout } from "./layout/SiteLayout";
+export { PublicHeader } from "./layout/PublicHeader";
+export { PublicFooter } from "./layout/PublicFooter";
 
 // Proyecto
 export type { ProjectSummary } from "./features/projects/types";
