@@ -25,8 +25,9 @@ export const FONT_FAMILY = "Inter";
 
 /* ───────────── Sitio ───────────── */
 export const SITE = {
-  name: "Proyectos Finales TUP - UTN",
+  name: "Proyectos Finales TUP UTN.BA",
   brand: "UTN.BA",
+  logo: { src: "/images/logo.png", width: 2292, height: 418 },
   institution: "Universidad Tecnológica Nacional · Facultad Regional Buenos Aires",
   topBarText: "Tecnicatura Universitaria en Programación",
   footerDescription:
@@ -35,10 +36,9 @@ export const SITE = {
 
 /** Enlaces de la franja superior. Reemplazá "#" por las URLs institucionales reales. */
 export const TOP_BAR_LINKS = [
-  { label: "Aulas Virtuales ↗", href: "#" },
-  { label: "Acceso Alumnos ↗", href: "#" },
-  { label: "Contacto", href: "#" },
-  { label: "Ir a UTN.BA ↗", href: "#" },
+  { label: "Acceso Alumnos ↗", href: "/login" },
+  { label: "Contacto", href: "https://sceu.frba.utn.edu.ar/contacto" },
+  { label: "Ir a UTN.BA ↗", href: "https://www.frba.utn.edu.ar/" },
 ] as const;
 
 /* ───────────── Roles (RF-002, RF-009) ───────────── */

@@ -19,7 +19,7 @@ import {
 import { ROUTES } from "@/constants";
 
 export const metadata: Metadata = {
-  title: "Proyectos Finales TUP",
+  title: "Proyectos Finales TUP UTN.BA",
   description:
     "Los trabajos finales de la Tecnicatura Universitaria en Programación, validados por docentes.",
 };
@@ -83,7 +83,7 @@ export default function HomePage() {
     <>
       <Hero
         size="lg"
-        breadcrumb={[{ label: "Inicio" }, { label: "Proyectos Finales" }]}
+        breadcrumb={[{ label: "Inicio", href:'https://sceu.frba.utn.edu.ar/' }, { label: "Proyectos Finales" }]}
         badges={
           <Chip variant="onHero" size="lg" className="px-4 py-2 text-base">
             Portafolio institucional

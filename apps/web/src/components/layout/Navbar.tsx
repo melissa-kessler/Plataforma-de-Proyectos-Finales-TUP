@@ -2,29 +2,20 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { AppLink } from "@/components/ui/AppLink";
 import { Container } from "./Container";
+import Image from "next/image";
+import { SITE } from "@/constants";
 
-export function BrandLogo({
-  href = "/",
-  lines = ["Proyectos Finales", "TUP"],
-}: {
-  href?: string;
-  lines?: [string, string] | string[];
-}) {
+export function BrandLogo({ href = "/" }: { href?: string }) {
   return (
-    <AppLink href={href} aria-label={`${lines.join(" ")}, inicio`} className="flex items-center gap-3.5">
-      <svg width="44" height="44" viewBox="0 0 44 44" fill="none" aria-hidden="true">
-        <circle cx="22" cy="22" r="20" stroke="#1F1F24" strokeWidth="3" />
-        <path d="M22 10v24M11.6 16l20.8 12M11.6 28l20.8-12" stroke="#1F1F24" strokeWidth="3" strokeLinecap="round" />
-      </svg>
-      <span className="text-[30px] font-bold tracking-[-0.5px] text-ink">UTN.BA</span>
-      <span aria-hidden="true" className="h-8 w-px bg-[#c9b5bc]" />
-      <span className="text-[13px] leading-tight font-semibold text-[#3a2f35]">
-        {lines.map((l) => (
-          <span key={l} className="block">
-            {l}
-          </span>
-        ))}
-      </span>
+    <AppLink href={href} className="flex items-center">
+      <Image
+        src={SITE.logo.src}
+        alt={`${SITE.name}, inicio`}
+        width={SITE.logo.width}
+        height={SITE.logo.height}
+        priority
+        className="h-14 w-auto"
+      />
     </AppLink>
   );
 }

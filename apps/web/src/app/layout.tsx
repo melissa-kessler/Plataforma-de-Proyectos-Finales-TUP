@@ -5,7 +5,7 @@ import { Inter } from "next/font/google";
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
-  title: "Proyectos Finales TUP - UTN",
+  title: "Proyectos Finales TUP UTN.BA",
   description: "Portafolio institucional de proyectos finales de la UTN.BA.",
 };
 
