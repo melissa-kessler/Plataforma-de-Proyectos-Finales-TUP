@@ -39,7 +39,7 @@ _Se puede usar `docker compose up -d` para ejecutar en segundo plano._
 | **PostgreSQL**    | `localhost:5432`        | Base de datos del proyecto      |
 
 > **Nota sobre los puertos:** No hay que modificar los puertos internos en `apps/api/.env` ni `apps/web/.env`. Si necesitás cambiar algún puerto por lo que sea, lo podés hacer al levantar Docker (por ejemplo: `API_PORT=4000 docker compose up`)
-
+>
 > **Nota sobre pgAdmin:** La primera vez que entres, iniciá sesión con el email y contraseña configurados en `./apps/api/.env`. Una vez iniciada la sesión, registrá el servidor de PostgreSQL:
 >
 > 1. Seleccioná **Servers** en el panel izquierdo y andá a **Object > Register > Server...** en la barra superior.
