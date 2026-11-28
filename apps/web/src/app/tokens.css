@@ -1,0 +1,68 @@
+/*
+ * Design tokens de "Plataforma Proyectos Finales TUP" (extraídos del prototipo).
+ * Tailwind CSS v4: se importa DESPUÉS de `@import "tailwindcss";` en app/globals.css.
+ *
+ *   @import "tailwindcss";
+ *   @import "./tokens.css";
+ *
+ * Cada variable genera sus utilidades: --color-brand → bg-brand / text-brand / border-brand,
+ * --radius-card → rounded-card, --shadow-lift → shadow-lift, etc.
+ */
+@theme {
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+
+  /* Marca (magenta UTN) */
+  --color-brand: #bf1650;
+  --color-brand-dark: #a3123f; /* hover */
+  --color-brand-deep: #8e1030; /* fin del degradé, texto sobre blanco */
+  --color-brand-ink: #9b1240; /* texto sobre chips */
+  --color-brand-tint: #fdecf1; /* fondos suaves, hover */
+  --color-brand-wash: #fcf4f6; /* navbar, secciones alternas */
+
+  /* Texto */
+  --color-ink: #1f1f24;
+  --color-ink-soft: #3a3338;
+  --color-ink-nav: #5b4f55;
+  --color-ink-muted: #5f5a5e;
+  --color-ink-faint: #7a6d73;
+
+  /* Bordes */
+  --color-line: #ebdde2;
+  --color-line-field: #d9c5cc;
+  --color-line-soft: #f1e6ea;
+  --color-line-dashed: #d9a4b6;
+
+  /* Footer / placeholders */
+  --color-footer: #240b14;
+  --color-footer-ink: #e9d6dd;
+  --color-placeholder-ink: #6e4a57;
+
+  /* Estados de proyecto y feedback */
+  --color-review-bg: #fff1d6;
+  --color-review-fg: #7a4b00;
+  --color-observed-bg: #fde4ec;
+  --color-observed-fg: #8e1030;
+  --color-approved-bg: #e2f5e9;
+  --color-approved-fg: #176339;
+  --color-rejected-bg: #ededee;
+  --color-rejected-fg: #3a3338;
+
+  --radius-field: 10px;
+  --radius-card: 16px;
+  --radius-panel: 20px;
+
+  --shadow-lift: 0 12px 32px rgb(143 16 48 / 0.14);
+  --shadow-auth: 0 16px 48px rgb(143 16 48 / 0.1);
+  --shadow-pop: 0 24px 60px rgb(36 11 20 / 0.2);
+
+  /* max-w-wrap = ancho del contenedor de páginas */
+  --container-wrap: 1264px;
+}
+
+@utility bg-hero {
+  background: linear-gradient(160deg, #b8174a 0%, #8e1030 100%);
+}
+
+@utility bg-placeholder {
+  background: repeating-linear-gradient(135deg, #f7e3ea 0 12px, #fbeff3 12px 24px);
+}
