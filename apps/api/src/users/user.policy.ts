@@ -1,35 +1,46 @@
-import { Policy, type PolicyBefore } from '@nestjs/authorization';
-import { UserRole, type User } from './entities/user.entity';
+import { Policy, type Ability, type PolicyBefore } from '@nestjs/authorization';
+import { UserRole, type SafeUser } from './entities/user.entity';
+
+const hasRole = (user: SafeUser | null, role: UserRole): boolean =>
+  !!user && user.roles.includes(role);
 
 @Policy()
-export class UserPolicy implements PolicyBefore<User> {
-  before(user: User | null) {
-    if (user?.role === UserRole.ADMIN) {
+export class UserPolicy implements PolicyBefore<SafeUser, Ability<UserPolicy>> {
+  before(user: SafeUser | null, ability: Ability<UserPolicy>) {
+    if (ability === 'suspend') {
+      return;
+    }
+
+    if (hasRole(user, UserRole.ADMIN)) {
       return true;
     }
   }
 
-  viewAll(_user: User | null) {
+  viewAll(_user: SafeUser | null) {
     return false;
   }
 
-  viewPending(_user: User | null) {
+  viewPending(_user: SafeUser | null) {
     return false;
   }
 
-  approve(_user: User | null) {
+  approve(_user: SafeUser | null) {
     return false;
   }
 
-  delete(user: User | null, targetUserId: string) {
-    return !!user && user.role === UserRole.ADMIN && user.id !== targetUserId;
+  reactivate(_user: SafeUser | null) {
+    return false;
   }
 
-  view(user: User | null, targetUserId: string) {
+  suspend(user: SafeUser | null, targetUserId: string) {
+    return !!user && hasRole(user, UserRole.ADMIN) && user.id !== targetUserId;
+  }
+
+  view(user: SafeUser | null, targetUserId: string) {
     return !!user && user.id === targetUserId;
   }
 
-  update(user: User | null, targetUserId: string) {
+  update(user: SafeUser | null, targetUserId: string) {
     return !!user && user.id === targetUserId;
   }
 }

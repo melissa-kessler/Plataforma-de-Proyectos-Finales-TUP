@@ -4,16 +4,17 @@ import {
   ForbiddenException,
   Get,
   HttpCode,
+  HttpStatus,
   Post,
   UnauthorizedException,
 } from '@nestjs/common';
 import { CurrentUser, Public, TokenService } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
-import { CreateUserDto } from '../users/dto/create-user.dto';
 import { CredentialsService } from './credentials.service';
 import { SignInDto } from './dto/sign-in.dto';
-import { type User, UserStatus } from '../users/entities/user.entity';
-import { RefreshTokenDto } from './dto/refresh.token.dto';
+import { type SafeUser, UserStatus } from '../users/entities/user.entity';
+import { RefreshTokenDto } from './dto/refresh-token.dto';
+import { SignUpDto } from './dto/sign-up.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -24,18 +25,23 @@ export class AuthController {
 
   @Public()
   @Post('sign-up')
-  async signUp(@Body() createUserDto: CreateUserDto) {
-    const user = await this.credentialsService.register(createUserDto);
+  @HttpCode(HttpStatus.CREATED)
+  async signUp(
+    @Body() signUpDto: SignUpDto,
+  ): Promise<{ message: string; user: SafeUser }> {
+    const user = await this.credentialsService.register(signUpDto);
     return {
-      message: 'Cuenta creada. Quedó pendiente de aprobación.',
+      message: 'Cuenta creada. Queda pendiente de aprobación.',
       user,
     };
   }
 
   @Public()
   @Post('sign-in')
-  @HttpCode(200)
-  async signIn(@Body() signInDto: SignInDto) {
+  @HttpCode(HttpStatus.OK)
+  async signIn(
+    @Body() signInDto: SignInDto,
+  ): Promise<{ accessToken: string; refreshToken: string; user: SafeUser }> {
     const user = await this.credentialsService.verify(
       signInDto.email,
       signInDto.password,
@@ -45,16 +51,18 @@ export class AuthController {
       throw new UnauthorizedException('Credenciales inválidas');
     }
 
-    if (user.status === UserStatus.PENDING) {
-      throw new ForbiddenException(
-        'Tu cuenta todavía está pendiente de aprobación por un administrador',
-      );
-    }
+    if (user.status !== UserStatus.ACTIVE) {
+      if (user.status === UserStatus.PENDING) {
+        throw new ForbiddenException(
+          'Tu cuenta todavía está pendiente de aprobación por un administrador',
+        );
+      }
 
-    if (user.status === UserStatus.SUSPENDED) {
-      throw new ForbiddenException(
-        'Tu cuenta está suspendida. Contacta a un administrador para más información',
-      );
+      if (user.status === UserStatus.SUSPENDED) {
+        throw new ForbiddenException('Tu cuenta está suspendida.');
+      }
+
+      throw new ForbiddenException('Tu cuenta no está habilitada.');
     }
 
     const tokens = await this.tokenService.issue(user.id, {
@@ -67,20 +75,20 @@ export class AuthController {
 
   @Get('me')
   @Can.Anyone()
-  me(@CurrentUser() user: Omit<User, 'password'>) {
+  me(@CurrentUser() user: SafeUser): SafeUser {
     return user;
   }
 
   @Public()
   @Post('refresh')
-  @HttpCode(200)
-  async refresh(@Body() refreshTokenDto: RefreshTokenDto) {
+  @HttpCode(HttpStatus.OK)
+  refresh(@Body() refreshTokenDto: RefreshTokenDto) {
     return this.tokenService.refresh(refreshTokenDto.refreshToken);
   }
 
   @Public()
   @Post('revoke')
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   async revoke(@Body() refreshTokenDto: RefreshTokenDto) {
     await this.tokenService.revoke(refreshTokenDto.refreshToken);
   }

@@ -1,15 +1,14 @@
-// src/auth/jwt.provider.ts
 import { Injectable } from '@nestjs/common';
 import {
   AuthenticationRegistry,
   JwtBearerProvider,
   type JwtClaims,
 } from '@nestjs/authentication';
-import { type User, UserStatus } from '../users/entities/user.entity.js';
+import { type SafeUser, UserStatus } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 
 @Injectable()
-export class JwtAuthProvider extends JwtBearerProvider<User> {
+export class JwtAuthProvider extends JwtBearerProvider<SafeUser> {
   constructor(
     private readonly usersService: UsersService,
     registry: AuthenticationRegistry,
@@ -18,7 +17,7 @@ export class JwtAuthProvider extends JwtBearerProvider<User> {
     registry.registerProvider(this);
   }
 
-  async validate({ sub }: JwtClaims) {
+  async validate({ sub }: JwtClaims): Promise<SafeUser | null> {
     if (!sub) return null;
 
     const user = await this.usersService.findById(sub);

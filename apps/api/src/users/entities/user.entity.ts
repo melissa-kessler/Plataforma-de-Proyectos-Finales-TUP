@@ -4,6 +4,7 @@ import {
   PrimaryGeneratedColumn,
   CreateDateColumn,
   UpdateDateColumn,
+  Index,
 } from 'typeorm';
 
 export enum UserRole {
@@ -14,45 +15,52 @@ export enum UserRole {
 
 export enum UserStatus {
   ACTIVE = 'active',
-  INACTIVE = 'inactive',
   PENDING = 'pending',
   SUSPENDED = 'suspended',
 }
 
-@Entity()
+@Entity('users')
 export class User {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ name: 'first_name' })
+  @Column({ name: 'first_name', type: 'varchar', length: 100 })
   firstName: string;
 
-  @Column({ name: 'last_name' })
+  @Column({ name: 'last_name', type: 'varchar', length: 100 })
   lastName: string;
 
-  @Column({ name: 'email', unique: true })
+  @Column({ type: 'varchar', unique: true, length: 255 })
   email: string;
 
-  @Column({ name: 'password', select: false })
+  @Column({ type: 'varchar', length: 255, select: false })
   password: string;
 
   @Column({
     type: 'enum',
     enum: UserRole,
-    default: UserRole.STUDENT,
+    enumName: 'user_role_enum',
+    array: true,
+    default: [UserRole.STUDENT],
   })
-  role: UserRole;
+  roles: UserRole[];
 
+  @Index()
   @Column({
     type: 'enum',
     enum: UserStatus,
+    enumName: 'user_status_enum',
     default: UserStatus.PENDING,
   })
   status: UserStatus;
 
-  @CreateDateColumn({ name: 'created_at' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 
-  @UpdateDateColumn({ name: 'updated_at' })
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;
 }
+
+export type SafeUser = Omit<User, 'password'>;
+
+export type PublicStudent = Pick<User, 'id' | 'firstName' | 'lastName'>;

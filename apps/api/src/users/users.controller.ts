@@ -1,35 +1,32 @@
 import {
+  Body,
   Controller,
   Get,
-  Post,
-  Body,
-  Patch,
+  HttpCode,
+  HttpStatus,
   Param,
-  Delete,
   ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
 } from '@nestjs/common';
 import { Public } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
-import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { ApproveUserDto } from './dto/approve-user.dto';
 import { UserPolicy } from './user.policy';
 import { UsersService } from './users.service';
 import { param } from '../common/param';
+import { PaginationDto } from '../common/dto/pagination.dto';
 
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  // TODO: Queda pendiente la creación de usuarios por parte de un administrador, por lo que se comenta el endpoint de creación de usuarios para evitar que cualquiera pueda crear un usuario.
-  // @Post()
-  // create(@Body() createUserDto: CreateUserDto) {
-  //   return this.usersService.create(createUserDto);
-  // }
-
   @Public()
   @Get('students')
-  findPublicStudents() {
-    return this.usersService.findPublicStudents();
+  findPublicStudents(@Query() pagination: PaginationDto) {
+    return this.usersService.findPublicStudents(pagination);
   }
 
   @Public()
@@ -40,26 +37,20 @@ export class UsersController {
 
   @Get()
   @Can(UserPolicy, 'viewAll')
-  findAll() {
-    return this.usersService.findAll();
+  findAll(@Query() pagination: PaginationDto) {
+    return this.usersService.findAll(pagination);
   }
 
   @Get('pending')
   @Can(UserPolicy, 'viewPending')
-  findPending() {
-    return this.usersService.findPending();
+  findPending(@Query() pagination: PaginationDto) {
+    return this.usersService.findPending(pagination);
   }
 
   @Get(':id')
   @Can(UserPolicy, 'view', param('id'))
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.usersService.findOneOrFail(id);
-  }
-
-  @Get(':id')
-  @Can(UserPolicy, 'view', param('id'))
-  findById(@Param('id', ParseUUIDPipe) id: string) {
-    return this.usersService.findById(id);
   }
 
   @Patch(':id')
@@ -71,9 +62,27 @@ export class UsersController {
     return this.usersService.update(id, updateUserDto);
   }
 
-  @Delete(':id')
-  @Can(UserPolicy, 'delete', param('id'))
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.usersService.remove(id);
+  @Post(':id/approve')
+  @HttpCode(HttpStatus.OK)
+  @Can(UserPolicy, 'approve')
+  approve(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() approveUserDto?: ApproveUserDto,
+  ) {
+    return this.usersService.approve(id, approveUserDto);
+  }
+
+  @Post(':id/reactivate')
+  @HttpCode(HttpStatus.OK)
+  @Can(UserPolicy, 'reactivate')
+  reactivate(@Param('id', ParseUUIDPipe) id: string) {
+    return this.usersService.reactivate(id);
+  }
+
+  @Post(':id/suspend')
+  @HttpCode(HttpStatus.OK)
+  @Can(UserPolicy, 'suspend', param('id'))
+  suspend(@Param('id', ParseUUIDPipe) id: string) {
+    return this.usersService.suspend(id);
   }
 }

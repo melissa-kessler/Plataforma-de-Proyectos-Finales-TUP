@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PasswordHasher } from '@nestjs/authentication';
 import { UsersService } from '../users/users.service';
-import { CreateUserDto } from '../users/dto/create-user.dto';
+import { UserStatus } from '../users/entities/user.entity';
+import type { SignUpDto } from './dto/sign-up.dto';
 
 @Injectable()
 export class CredentialsService {
@@ -10,30 +11,32 @@ export class CredentialsService {
     private readonly passwordHasher: PasswordHasher,
   ) {}
 
-  async register(createUserDto: CreateUserDto) {
-    const { password, ...userData } = createUserDto;
+  async register(signUpDto: SignUpDto) {
+    const { password, ...userData } = signUpDto;
 
     const passwordHash = await this.passwordHasher.hash(password);
 
-    return await this.usersService.create({
+    return this.usersService.create({
       ...userData,
       password: passwordHash,
     });
   }
 
   async verify(email: string, password: string) {
-    const found = await this.usersService.findnCredentials(email);
+    const found = await this.usersService.findCredentials(email);
     const valid = await this.passwordHasher.verify(password, found?.password);
 
     if (!valid || !found?.password) {
       return null;
     }
 
-    // TODO: Implementar rehashing de contraseña si es necesario
-    // if (this.passwordHasher.needsRehash(found.password)) {
-    //   const newHash = await this.passwordHasher.hash(password);
-    //   await this.passwordHasher.updatePasswordHash(found.id, newHash);
-    // }
+    if (
+      found.status === UserStatus.ACTIVE &&
+      this.passwordHasher.needsRehash(found.password)
+    ) {
+      const newHash = await this.passwordHasher.hash(password);
+      await this.usersService.updatePassword(found.id, newHash);
+    }
 
     const { password: _, ...safeUser } = found;
     return safeUser;
