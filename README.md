@@ -48,7 +48,29 @@ _Se puede usar `docker compose up -d` para ejecutar en segundo plano._
 
 ---
 
-### 3. Comandos útiles
+### 3. Cargar datos de prueba (Seed)
+
+Podés cargar los usuarios iniciales en PostgreSQL para probar la API y el frontend sin tener que registrar cuentas manualmente.
+
+Desde la raíz del repositorio:
+
+```bash
+docker compose exec api npm run seed
+```
+
+_El script es idempotente: si lo corrés más de una vez, no duplica registros ni pisa los datos existentes._
+
+#### Usuarios de prueba
+
+| Rol / Estado         | Email                  | Contraseña     |
+| -------------------- | ---------------------- | -------------- |
+| **Admin (activo)**   | `admin@utn.edu.ar`     | `password1234` |
+| **Docente (activo)** | `docente@utn.edu.ar`   | `password1234` |
+| **Alumno (activo)**  | `pendiente@utn.edu.ar` | `password1234` |
+
+> **Nota sobre el seed:** Está pensado únicamente para entorno local y pruebas. Si en algún momento reseteás la base de datos con `docker compose down -v`, volvé a ejecutar este comando después de levantar los contenedores.
+
+### 4. Comandos útiles
 
 #### Actualizar dependencias (cuando se instalan paquetes nuevos)
 

@@ -15,11 +15,11 @@ export class SeedService {
   ) {}
 
   async run(): Promise<void> {
-    const password = await this.passwordHasher.hash('admin1234');
+    const password = await this.passwordHasher.hash('password1234');
 
     const users = [
       {
-        firstName: 'Admin',
+        firstName: 'Administrador',
         lastName: 'Sistema',
         email: 'admin@utn.edu.ar',
         password,
@@ -29,7 +29,7 @@ export class SeedService {
       {
         firstName: 'Docente',
         lastName: 'Prueba',
-        email: 'profesor@utn.edu.ar',
+        email: 'docente@utn.edu.ar',
         password,
         roles: [UserRole.PROFESSOR],
         status: UserStatus.ACTIVE,
