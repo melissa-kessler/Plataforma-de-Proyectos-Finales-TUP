@@ -127,6 +127,7 @@ export const ROUTES = {
   students: "/estudiantes",
   student: (id: string) => `/estudiantes/${id}`,
   login: "/login",
+  register: "/register",
   myProjects: "/mis-proyectos",
   newProject: "/mis-proyectos/nuevo",
   profile: "/perfil",
