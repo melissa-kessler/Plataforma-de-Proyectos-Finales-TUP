@@ -10,11 +10,11 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
-import { Category } from '../../categories/entities/category.entity';
+// import { Category } from '../../categories/entities/category.entity';
 import { PublicationStatus } from '../../publication-statuses/entities/publication-status.entity';
-import { Technology } from '../../technologies/entities/technology.entity';
-import { Multimedia } from './multimedia.entity';
-import { LinkedProfile } from './linked-profile.entity';
+// import { Technology } from '../../technologies/entities/technology.entity';
+// import { Multimedia } from './multimedia.entity';
+// import { LinkedProfile } from './linked-profile.entity';
 
 @Entity('projects')
 export class Project {
@@ -25,9 +25,9 @@ export class Project {
   @JoinColumn({ name: 'creator_id' })
   creator: User;
 
-  @ManyToOne(() => Category, { nullable: true })
-  @JoinColumn({ name: 'category_id' })
-  category: Category | null;
+  // // @ManyToOne(() => Category, { nullable: true })
+  // @JoinColumn({ name: 'category_id' })
+  // category: Category | null;
 
   @ManyToOne(() => User, { nullable: false })
   @JoinColumn({ name: 'reviewer_id' })
@@ -67,17 +67,17 @@ export class Project {
   @Column({ name: 'review_comments', type: 'text', nullable: true })
   reviewComments: string | null;
 
-  @ManyToMany(() => Technology)
-  @JoinTable({
-    name: 'project_technologies',
-    joinColumn: { name: 'project_id', referencedColumnName: 'id' },
-    inverseJoinColumn: { name: 'technology_id', referencedColumnName: 'id' },
-  })
-  technologies: Technology[];
+  // @ManyToMany(() => Technology)
+  // @JoinTable({
+  //   name: 'project_technologies',
+  //   joinColumn: { name: 'project_id', referencedColumnName: 'id' },
+  //   inverseJoinColumn: { name: 'technology_id', referencedColumnName: 'id' },
+  // })
+  // technologies: Technology[];
 
-  @OneToMany(() => Multimedia, (multimedia) => multimedia.project)
-  multimedia: Multimedia[];
+  // @OneToMany(() => Multimedia, (multimedia) => multimedia.project)
+  // multimedia: Multimedia[];
 
-  @OneToMany(() => LinkedProfile, (linkedProfile) => linkedProfile.project)
-  linkedProfiles: LinkedProfile[];
+  // @OneToMany(() => LinkedProfile, (linkedProfile) => linkedProfile.project)
+  // linkedProfiles: LinkedProfile[];
 }
