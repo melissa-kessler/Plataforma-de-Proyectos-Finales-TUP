@@ -11,6 +11,7 @@ import { AuthModule } from './auth/auth.module';
 import { SeedModule } from './seed/seed.module';
 import { AppMailModule } from './mail/mail.module';
 import { ProjectsModule } from './projects/projects.module';
+import { PublicationStatusesModule } from './publication-statuses/publication-statuses.module';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -65,6 +66,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     SeedModule,
     AppMailModule,
     ProjectsModule,
+    PublicationStatusesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

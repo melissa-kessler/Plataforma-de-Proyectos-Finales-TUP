@@ -11,7 +11,7 @@ import {
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { Category } from '../../categories/entities/category.entity';
-import { PublicationStatus } from './publication-status.entity';
+import { PublicationStatus } from '../../publication-statuses/entities/publication-status.entity';
 import { Technology } from '../../technologies/entities/technology.entity';
 import { Multimedia } from './multimedia.entity';
 import { LinkedProfile } from './linked-profile.entity';

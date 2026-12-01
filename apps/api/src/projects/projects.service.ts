@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
-import { PublicationStatusName } from './constants/publicationStatusName.constant';
+import { PublicationStatusName } from '../publication-statuses/publication-statuses.constants';
 import { Project } from './entities/project.entity';
 
 const PUBLIC_APPROVED: FindOptionsWhere<Project> = {
@@ -31,7 +31,6 @@ export class ProjectsService {
     return projects.map((project: Project) => this.toPublicCard(project));
   }
 
-  // Inexistente, privado o no aprobado: mismo 404, para no revelar que existe.
   async findPublicById(id: number) {
     const project = await this.projectsRepository.findOne({
       where: { id, ...PUBLIC_APPROVED },
