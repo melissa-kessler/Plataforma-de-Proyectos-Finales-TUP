@@ -31,14 +31,17 @@ _Se puede usar `docker compose up -d` para ejecutar en segundo plano._
 
 #### Servicios
 
-| Servicio          | URL                     | Notas                           |
-| ----------------- | ----------------------- | ------------------------------- |
-| **Web (Next.js)** | `http://localhost:3000` | Hot-reload activo               |
-| **API (NestJS)**  | `http://localhost:3001` | Watch mode activo               |
-| **pgAdmin**       | `http://localhost:8080` | Credenciales en `apps/api/.env` |
-| **PostgreSQL**    | `localhost:5432`        | Base de datos del proyecto      |
+| Servicio          | URL                     | Notas                                               |
+| ----------------- | ----------------------- | --------------------------------------------------- |
+| **Web (Next.js)** | `http://localhost:3000` | Hot-reload activo                                   |
+| **API (NestJS)**  | `http://localhost:3001` | Watch mode activo                                   |
+| **Mailpit**       | `http://localhost:8025` | Bandeja de correos local (SMTP en `localhost:1025`) |
+| **pgAdmin**       | `http://localhost:8080` | Credenciales en `apps/api/.env`                     |
+| **PostgreSQL**    | `localhost:5432`        | Base de datos del proyecto                          |
 
-> **Nota sobre los puertos:** No hay que modificar los puertos internos en `apps/api/.env` ni `apps/web/.env`. Si necesitás cambiar algún puerto por lo que sea, lo podés hacer al levantar Docker (por ejemplo: `API_PORT=4000 docker compose up`)
+> **Nota sobre los puertos:** No hay que modificar los puertos internos en `apps/api/.env` ni `apps/web/.env`. Si necesitás cambiar algún puerto por lo que sea, lo podés hacer al levantar Docker (por ejemplo: `API_PORT=4000 docker compose up`).
+>
+> **Nota sobre correos (Mailpit):** En desarrollo, todos los correos que envía la API (como los enlaces de restablecimiento de contraseña) se capturan localmente en Mailpit y no salen a internet. Abrí `http://localhost:8025` para ver la bandeja de entrada y probar los enlaces.
 >
 > **Nota sobre pgAdmin:** La primera vez que entres, iniciá sesión con el email y contraseña configurados en `./apps/api/.env`. Una vez iniciada la sesión, registrá el servidor de PostgreSQL:
 >

@@ -1,4 +1,5 @@
 $kind: http-request
+name: Registrar usuario
 url: "{{baseUrl}}/auth/sign-up"
 method: POST
 body:
