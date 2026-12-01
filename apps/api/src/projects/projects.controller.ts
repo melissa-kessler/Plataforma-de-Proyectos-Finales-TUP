@@ -1,4 +1,6 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, ParseIntPipe } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Public } from '@nestjs/authentication';
 import { ProjectsService } from './projects.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
@@ -7,28 +9,44 @@ import { UpdateProjectDto } from './dto/update-project.dto';
 export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
 
-  @Post()
-  create(@Body() createProjectDto: CreateProjectDto) {
-    return this.projectsService.create(createProjectDto);
+  @Public()
+  @Get('catalog')
+  @ApiOperation({
+    summary: 'Public catalog: approved projects with public visibility',
+  })
+  findPublicApproved() {
+    return this.projectsService.findPublicApproved();
   }
 
-  @Get()
-  findAll() {
-    return this.projectsService.findAll();
+  @Public()
+  @Get('catalog/:id')
+  @ApiOperation({ summary: 'Detail of a project from the public catalog' })
+  findPublicById(@Param('id', ParseIntPipe) id: number) {
+    return this.projectsService.findPublicById(id);
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.projectsService.findOne(+id);
-  }
+  // @Post()
+  // create(@Body() createProjectDto: CreateProjectDto) {
+  //   return this.projectsService.create(createProjectDto);
+  // }
 
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateProjectDto: UpdateProjectDto) {
-    return this.projectsService.update(+id, updateProjectDto);
-  }
+  // @Get()
+  // findAll() {
+  //   return this.projectsService.findAll();
+  // }
 
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.projectsService.remove(+id);
-  }
+  // @Get(':id')
+  // findOne(@Param('id') id: string) {
+  //   return this.projectsService.findOne(+id);
+  // }
+
+  // @Patch(':id')
+  // update(@Param('id') id: string, @Body() updateProjectDto: UpdateProjectDto) {
+  //   return this.projectsService.update(+id, updateProjectDto);
+  // }
+
+  // @Delete(':id')
+  // remove(@Param('id') id: string) {
+  //   return this.projectsService.remove(+id);
+  // }
 }
