@@ -1,26 +1,95 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
+import { PublicationStatusName } from './constants/publicationStatusName.constant';
+import { Project } from './entities/project.entity';
+
+const PUBLIC_APPROVED: FindOptionsWhere<Project> = {
+  isPublic: true,
+  publicationStatus: { name: PublicationStatusName.APPROVED },
+};
+
+const RELATIONS = {
+  category: true,
+  technologies: true,
+  multimedia: true,
+} as const;
 
 @Injectable()
 export class ProjectsService {
-  create(createProjectDto: CreateProjectDto) {
-    return 'This action adds a new project';
+  constructor(
+    @InjectRepository(Project)
+    private readonly projectsRepository: Repository<Project>,
+  ) {}
+
+  async findPublicApproved() {
+    const projects = await this.projectsRepository.find({
+      where: PUBLIC_APPROVED,
+      relations: RELATIONS,
+      order: { year: 'DESC', id: 'DESC' },
+    });
+    return projects.map((project: Project) => this.toPublicCard(project));
   }
 
-  findAll() {
-    return `This action returns all projects`;
+  // Inexistente, privado o no aprobado: mismo 404, para no revelar que existe.
+  async findPublicById(id: number) {
+    const project = await this.projectsRepository.findOne({
+      where: { id, ...PUBLIC_APPROVED },
+      relations: RELATIONS,
+    });
+    if (!project) throw new NotFoundException('Project not found');
+    return {
+      ...this.toPublicCard(project),
+      demoUrl: project.demoUrl,
+      repositoryUrl: project.repositoryUrl,
+      media: this.sortedMedia(project).map(({ url, isCover }) => ({
+        url,
+        isCover,
+      })),
+    };
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} project`;
+  private sortedMedia(project: Project) {
+    return [...project.multimedia].sort(
+      (a, b) => a.displayOrder - b.displayOrder,
+    );
   }
 
-  update(id: number, updateProjectDto: UpdateProjectDto) {
-    return `This action updates a #${id} project`;
+  private toPublicCard(project: Project) {
+    const media = this.sortedMedia(project);
+    const cover = media.find((item) => item.isCover) ?? media[0] ?? null;
+    return {
+      id: project.id,
+      title: project.title,
+      description: project.description,
+      year: project.year,
+      category: project.category
+        ? { id: project.category.id, name: project.category.name }
+        : null,
+      technologies: project.technologies
+        .map(({ id, name }) => ({ id, name }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      coverUrl: cover?.url ?? null,
+    };
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} project`;
-  }
+  // create(createProjectDto: CreateProjectDto) {
+  //   return 'This action adds a new project';
+  // }
+
+  // findAll() {
+  //   return `This action returns all projects`;
+  // }
+
+  // findOne(id: number) {
+  //   return `This action returns a #${id} project`;
+  // }
+
+  // update(id: number, updateProjectDto: UpdateProjectDto) {
+  //   return `This action updates a #${id} project`;
+  // }
+
+  // remove(id: number) {
+  //   return `This action removes a #${id} project`;
+  // }
 }
