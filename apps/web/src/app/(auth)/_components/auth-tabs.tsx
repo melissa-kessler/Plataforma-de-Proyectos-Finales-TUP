@@ -11,6 +11,15 @@ export const AUTH_PANEL_ID = "auth-panel";
 export function AuthTabs() {
     const pathname = usePathname();
     const router = useRouter();
+
+    const isAuthTabRoute =
+        pathname.startsWith(ROUTES.login) ||
+        pathname.startsWith(ROUTES.register);
+
+    if (!isAuthTabRoute) {
+        return null;
+    }
+
     const value: AuthTab = pathname.startsWith(ROUTES.register)
         ? ROUTES.register
         : ROUTES.login;

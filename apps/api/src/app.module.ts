@@ -53,7 +53,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
           ttl: '15m',
         },
         passwordReset: {
-          url: `${configService.get<string>('FRONTEND_URL')}/reset-password`,
+          url: `${configService.get<string>('FRONTEND_URL')}/restablecer-contrasena`,
           ttl: '1h',
         },
       }),

@@ -128,6 +128,8 @@ export const ROUTES = {
   student: (id: string) => `/estudiantes/${id}`,
   login: "/login",
   register: "/register",
+  forgotPassword: "/recuperar-contrasena",
+  resetPassword: "/restablecer-contrasena",
   myProjects: "/mis-proyectos",
   newProject: "/mis-proyectos/nuevo",
   profile: "/perfil",
