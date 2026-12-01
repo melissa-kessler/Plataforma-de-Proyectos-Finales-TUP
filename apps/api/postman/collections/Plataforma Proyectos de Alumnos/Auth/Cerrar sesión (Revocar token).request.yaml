@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/revoke"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"refreshToken\": \"{{refreshToken}}\"\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: "if (pm.response.code === 204) {\r
+
+      \  pm.collectionVariables.unset('accessToken');\r
+
+      \  pm.collectionVariables.unset('refreshToken');\r
+
+      }"
+    language: text/javascript
+order: 6000
