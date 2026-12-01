@@ -3,6 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { PasswordHasher } from '@nestjs/authentication';
 import { Repository } from 'typeorm';
 import { User, UserRole, UserStatus } from '../users/entities/user.entity';
+import { PublicationStatus } from '../publication-statuses/entities/publication-status.entity';
+import { PublicationStatusName } from '../publication-statuses/publication-statuses.constants';
 
 @Injectable()
 export class SeedService {
@@ -11,10 +13,35 @@ export class SeedService {
   constructor(
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
+    @InjectRepository(PublicationStatus)
+    private readonly statusRepository: Repository<PublicationStatus>,
     private readonly passwordHasher: PasswordHasher,
   ) {}
 
   async run(): Promise<void> {
+    await this.seedPublicationStatuses();
+    await this.seedUsers();
+  }
+
+  private async seedPublicationStatuses(): Promise<void> {
+    const statuses = Object.values(PublicationStatusName).map((name) => ({
+      name,
+    }));
+
+    const result = await this.statusRepository
+      .createQueryBuilder()
+      .insert()
+      .into(PublicationStatus)
+      .values(statuses)
+      .orIgnore()
+      .execute();
+
+    this.logger.log(
+      `Estados de publicación: ${result.identifiers.filter(Boolean).length} insertados.`,
+    );
+  }
+
+  private async seedUsers(): Promise<void> {
     const password = await this.passwordHasher.hash('password1234');
 
     const users = [
