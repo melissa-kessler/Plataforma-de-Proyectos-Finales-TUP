@@ -10,7 +10,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
-// import { Category } from '../../categories/entities/category.entity';
+import { Category } from '../../categories/entities/category.entity';
 import { PublicationStatus } from '../../publication-statuses/entities/publication-status.entity';
 // import { Technology } from '../../technologies/entities/technology.entity';
 // import { Multimedia } from './multimedia.entity';
@@ -25,9 +25,9 @@ export class Project {
   @JoinColumn({ name: 'creator_id' })
   creator: User;
 
-  // // @ManyToOne(() => Category, { nullable: true })
-  // @JoinColumn({ name: 'category_id' })
-  // category: Category | null;
+  @ManyToOne(() => Category, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'category_id' })
+  category: Category | null;
 
   @ManyToOne(() => User, { nullable: false })
   @JoinColumn({ name: 'reviewer_id' })
