@@ -13,6 +13,7 @@ import { AppMailModule } from './mail/mail.module';
 import { ProjectsModule } from './projects/projects.module';
 import { PublicationStatusesModule } from './publication-statuses/publication-statuses.module';
 import { CategoriesModule } from './categories/categories.module';
+import { TechnologiesModule } from './technologies/technologies.module';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -69,6 +70,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ProjectsModule,
     PublicationStatusesModule,
     CategoriesModule,
+    TechnologiesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
