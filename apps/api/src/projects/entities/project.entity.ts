@@ -12,7 +12,7 @@ import {
 import { User } from '../../users/entities/user.entity';
 import { Category } from '../../categories/entities/category.entity';
 import { PublicationStatus } from '../../publication-statuses/entities/publication-status.entity';
-// import { Technology } from '../../technologies/entities/technology.entity';
+import { Technology } from '../../technologies/entities/technology.entity';
 // import { Multimedia } from './multimedia.entity';
 // import { LinkedProfile } from './linked-profile.entity';
 
@@ -67,13 +67,13 @@ export class Project {
   @Column({ name: 'review_comments', type: 'text', nullable: true })
   reviewComments: string | null;
 
-  // @ManyToMany(() => Technology)
-  // @JoinTable({
-  //   name: 'project_technologies',
-  //   joinColumn: { name: 'project_id', referencedColumnName: 'id' },
-  //   inverseJoinColumn: { name: 'technology_id', referencedColumnName: 'id' },
-  // })
-  // technologies: Technology[];
+  @ManyToMany(() => Technology)
+  @JoinTable({
+    name: 'project_technologies',
+    joinColumn: { name: 'project_id', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'technology_id', referencedColumnName: 'id' },
+  })
+  technologies: Technology[];
 
   // @OneToMany(() => Multimedia, (multimedia) => multimedia.project)
   // multimedia: Multimedia[];
