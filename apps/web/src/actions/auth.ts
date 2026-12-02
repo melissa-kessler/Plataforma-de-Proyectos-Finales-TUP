@@ -15,6 +15,12 @@ import {
 } from "@/lib/auth/schemas";
 import type { AuthResponse, SafeUser } from "@/lib/auth/types";
 import type { LoginValues } from "@/components/features/auth/LoginForm";
+import {
+    forgotPasswordSchema,
+    resetPasswordSchema,
+    type ForgotPasswordValues,
+    type ResetPasswordValues,
+} from "@/lib/auth/schemas";
 
 export type ActionResult = {
     ok?: boolean;
@@ -116,4 +122,67 @@ export async function signOutAction() {
 
     await deleteSession();
     redirect("/login");
+}
+
+export type AuthActionResult = {
+    ok?: boolean;
+    error?: string;
+    fieldErrors?: Record<string, string[] | undefined>;
+};
+
+export async function forgotPasswordAction(
+    values: ForgotPasswordValues,
+): Promise<AuthActionResult> {
+    const parsed = forgotPasswordSchema.safeParse(values);
+    if (!parsed.success) {
+        return {
+            error:
+                parsed.error.issues[0]?.message ??
+                "Revisá el correo ingresado.",
+            fieldErrors: parsed.error.flatten().fieldErrors,
+        };
+    }
+
+    try {
+        await apiFetch<void>("/api/auth/password/forgot", {
+            method: "POST",
+            body: parsed.data,
+            auth: false,
+        });
+
+        return { ok: true };
+    } catch (err) {
+        if (err instanceof ApiError) return { error: err.message };
+        return { error: "No se pudo procesar la solicitud. Intentá de nuevo." };
+    }
+}
+
+export async function resetPasswordAction(
+    values: ResetPasswordValues,
+): Promise<AuthActionResult> {
+    const parsed = resetPasswordSchema.safeParse(values);
+    if (!parsed.success) {
+        return {
+            error:
+                parsed.error.issues[0]?.message ??
+                "Revisá los datos ingresados.",
+            fieldErrors: parsed.error.flatten().fieldErrors,
+        };
+    }
+
+    try {
+        await apiFetch<void>("/api/auth/password/reset", {
+            method: "POST",
+            body: {
+                token: parsed.data.token,
+                password: parsed.data.password,
+            },
+            auth: false,
+        });
+
+        return { ok: true };
+    } catch (err) {
+        if (err instanceof ApiError) return { error: err.message };
+        return { error: "El enlace es inválido o expiró." };
+    }
 }

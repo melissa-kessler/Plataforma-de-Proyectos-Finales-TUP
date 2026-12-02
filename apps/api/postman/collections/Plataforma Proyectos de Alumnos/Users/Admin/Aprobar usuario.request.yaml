@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/users/{{studentId}}/approve"
+method: POST
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+order: 3000

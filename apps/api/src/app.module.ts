@@ -9,6 +9,12 @@ import { AppService } from './app.service';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { SeedModule } from './seed/seed.module';
+import { AppMailModule } from './mail/mail.module';
+import { ProjectsModule } from './projects/projects.module';
+import { PublicationStatusesModule } from './publication-statuses/publication-statuses.module';
+import { CategoriesModule } from './categories/categories.module';
+import { TechnologiesModule } from './technologies/technologies.module';
+import { MultimediaModule } from './multimedia/multimedia.module';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -51,12 +57,22 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
           audience: 'platform-projects-web',
           ttl: '15m',
         },
+        passwordReset: {
+          url: `${configService.get<string>('FRONTEND_URL')}/restablecer-contrasena`,
+          ttl: '1h',
+        },
       }),
     }),
     AuthorizationModule.forRoot(),
     UsersModule,
     AuthModule,
     SeedModule,
+    AppMailModule,
+    ProjectsModule,
+    PublicationStatusesModule,
+    CategoriesModule,
+    TechnologiesModule,
+    MultimediaModule,
   ],
   controllers: [AppController],
   providers: [AppService],

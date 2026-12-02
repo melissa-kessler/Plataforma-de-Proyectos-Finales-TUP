@@ -21,6 +21,34 @@ export const signUpSchema = z.object({
         .min(8, "La contraseña debe tener al menos 8 caracteres."),
 });
 
+export const forgotPasswordSchema = z.object({
+    email: z
+        .string()
+        .trim()
+        .toLowerCase()
+        .email("Ingresá un correo electrónico válido."),
+});
+
+export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z
+    .object({
+        token: z
+            .string()
+            .trim()
+            .min(1, "El enlace de recuperación no es válido."),
+        password: z
+            .string()
+            .min(8, "La contraseña debe tener al menos 8 caracteres."),
+        confirmPassword: z.string().min(1, "Confirmá tu nueva contraseña."),
+    })
+    .refine((data) => data.password === data.confirmPassword, {
+        path: ["confirmPassword"],
+        message: "Las contraseñas no coinciden.",
+    });
+
+export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
+
 export type SignUpValues = z.infer<typeof signUpSchema>;
 
 export function getSafeRedirect(

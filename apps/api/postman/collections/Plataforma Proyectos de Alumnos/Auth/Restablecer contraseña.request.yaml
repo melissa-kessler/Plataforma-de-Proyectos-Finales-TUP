@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/password/reset"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"token\": \"bmnneK16y9Qhqs1wcL96-rRxFElKwqaEbCLNfNcKj18\",\r
+
+    \    \"password\": \"nuevacontraseña1234!\"\r
+
+    }"
+order: 7451

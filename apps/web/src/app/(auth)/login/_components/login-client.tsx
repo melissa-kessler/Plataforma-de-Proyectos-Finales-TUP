@@ -1,19 +1,18 @@
 "use client";
 
-import { use, useState } from "react";
+import { useState } from "react";
 import { LoginForm, type LoginValues } from "@/components";
 import { signInAction } from "@/actions/auth";
+import { ROUTES } from "@/constants";
 
-export function LoginClient({
-    searchParams,
-}: {
-    searchParams: Promise<{ next?: string }>;
-}) {
-    const { next } = use(searchParams);
+export function LoginClient() {
     const [error, setError] = useState<string | undefined>();
 
     const handleLogin = async (values: LoginValues) => {
         setError(undefined);
+        const next =
+            new URLSearchParams(window.location.search).get("next") ??
+            undefined;
         const result = await signInAction(values, next);
         if (result?.error) {
             setError(result.error);
@@ -24,7 +23,7 @@ export function LoginClient({
         <LoginForm
             onSubmit={handleLogin}
             error={error}
-            forgotHref="/recuperar-contrasena"
+            forgotHref={ROUTES.forgotPassword}
         />
     );
 }
