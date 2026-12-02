@@ -9,7 +9,7 @@ import type { RefreshResponse } from "./lib/auth/types";
 const API_URL = process.env.API_INTERNAL_URL ?? "http://api:3001";
 
 const AUTH_ROUTES = ["/login", "/register"];
-const PROTECTED_PREFIXES = ["/dashboard", "/admin", "/perfil"];
+const PROTECTED_PREFIXES = ["/dashboard", "/admin", "/perfil", "/docente"];
 
 const inflightRefreshes = new Map<string, Promise<RefreshResponse | null>>();
 
