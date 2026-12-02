@@ -67,7 +67,7 @@ export class Project {
   @Column({ name: 'review_comments', type: 'text', nullable: true })
   reviewComments: string | null;
 
-  @ManyToMany(() => Technology)
+  @ManyToMany(() => Technology, { onDelete: 'CASCADE' })
   @JoinTable({
     name: 'project_technologies',
     joinColumn: { name: 'project_id', referencedColumnName: 'id' },
