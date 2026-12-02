@@ -43,10 +43,7 @@ export class ProjectsService {
       ...this.toPublicCard(project),
       demoUrl: project.demoUrl,
       repositoryUrl: project.repositoryUrl,
-      media: this.sortedMedia(project).map(({ url, isCover }) => ({
-        url,
-        isCover,
-      })),
+      media: this.sortedMedia(project).map(({ url }) => ({ url })),
     };
   }
 
@@ -57,8 +54,7 @@ export class ProjectsService {
   }
 
   private toPublicCard(project: Project) {
-    const media = this.sortedMedia(project);
-    const cover = media.find((item) => item.isCover) ?? media[0] ?? null;
+    const [cover] = this.sortedMedia(project);
     return {
       id: project.id,
       title: project.title,
