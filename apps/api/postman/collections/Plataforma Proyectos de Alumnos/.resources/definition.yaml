@@ -5,3 +5,4 @@ variables:
   professorId: ""
   studentId: ""
   baseUrl: ""
+  projectId: ""
