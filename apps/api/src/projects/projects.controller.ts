@@ -1,9 +1,10 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, ParseIntPipe, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from '@nestjs/authentication';
 import { ProjectsService } from './projects.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
+import { PaginationDto } from '../common/dto/pagination.dto';
 
 @Controller('projects')
 export class ProjectsController {
@@ -14,8 +15,8 @@ export class ProjectsController {
   @ApiOperation({
     summary: 'Public catalog: approved projects with public visibility',
   })
-  findPublicApproved() {
-    return this.projectsService.findPublicApproved();
+  findPublicApproved(@Query() paginationDto: PaginationDto) {
+    return this.projectsService.findPublicApproved(paginationDto);
   }
 
   @Public()

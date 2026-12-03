@@ -5,6 +5,8 @@ import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { PublicationStatusName } from '../publication-statuses/publication-statuses.constants';
 import { Project } from './entities/project.entity';
+import { paginate, type PaginatedResult } from '../common/pagination';
+import type { PaginationDto } from '../common/dto/pagination.dto';
 
 const PUBLIC_APPROVED: FindOptionsWhere<Project> = {
   isPublic: true,
@@ -24,13 +26,16 @@ export class ProjectsService {
     private readonly projectsRepository: Repository<Project>,
   ) {}
 
-  async findPublicApproved() {
-    const projects = await this.projectsRepository.find({
+  async findPublicApproved(pagination: PaginationDto): Promise<PaginatedResult<ReturnType<ProjectsService['toPublicCard']>>> {
+    const { skip, take } = pagination;
+    const [projects, total] = await this.projectsRepository.findAndCount({
       where: PUBLIC_APPROVED,
       relations: RELATIONS,
       order: { year: 'DESC', id: 'DESC' },
+      skip,
+      take,
     });
-    return projects.map((project: Project) => this.toPublicCard(project));
+    return paginate(projects.map((project: Project) => this.toPublicCard(project)), total, pagination);
   }
 
   async findPublicById(id: number) {
