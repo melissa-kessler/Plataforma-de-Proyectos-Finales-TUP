@@ -5,6 +5,7 @@ import { ProjectsService } from './projects.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
+import { SearchProjectDto } from './dto/search-project.dto';
 
 @Controller('projects')
 export class ProjectsController {
@@ -12,11 +13,16 @@ export class ProjectsController {
 
   @Public()
   @Get('catalog')
-  @ApiOperation({
-    summary: 'Public catalog: approved projects with public visibility',
-  })
-  findPublicApproved(@Query() paginationDto: PaginationDto) {
-    return this.projectsService.findPublicApproved(paginationDto);
+  @ApiOperation({ summary: 'Public catalog: approved projects with public visibility' })
+  findPublicApproved(@Query() query: SearchProjectDto) {
+    return this.projectsService.findPublicApproved(query);
+  }
+
+  @Public()
+  @Get('catalog/years')
+  @ApiOperation({ summary: 'List of years with at least one approved public project' })
+  findPublicYears() {
+    return this.projectsService.findPublicYears();
   }
 
   @Public()

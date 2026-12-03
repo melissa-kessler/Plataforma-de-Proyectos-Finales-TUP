@@ -1,12 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, Repository } from 'typeorm';
+import { FindOptionsWhere, In, Repository } from 'typeorm';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { PublicationStatusName } from '../publication-statuses/publication-statuses.constants';
 import { Project } from './entities/project.entity';
 import { paginate, type PaginatedResult } from '../common/pagination';
 import type { PaginationDto } from '../common/dto/pagination.dto';
+import type { SearchProjectDto } from './dto/search-project.dto';
+import type { PublicProjectCard } from './types/public-project-card.type';
 
 const PUBLIC_APPROVED: FindOptionsWhere<Project> = {
   isPublic: true,
@@ -19,6 +21,8 @@ const RELATIONS = {
   multimedia: true,
 } as const;
 
+const escapeLike = (value: string): string => value.replace(/[\\%_]/g, '\\$&');
+
 @Injectable()
 export class ProjectsService {
   constructor(
@@ -26,16 +30,71 @@ export class ProjectsService {
     private readonly projectsRepository: Repository<Project>,
   ) {}
 
-  async findPublicApproved(pagination: PaginationDto): Promise<PaginatedResult<ReturnType<ProjectsService['toPublicCard']>>> {
-    const { skip, take } = pagination;
-    const [projects, total] = await this.projectsRepository.findAndCount({
-      where: PUBLIC_APPROVED,
-      relations: RELATIONS,
-      order: { year: 'DESC', id: 'DESC' },
-      skip,
-      take,
+  async findPublicApproved(
+    query: SearchProjectDto,
+  ): Promise<PaginatedResult<PublicProjectCard>> {
+    const { search, technologyIds, categoryId, year, skip, take } = query;
+
+    const qb = this.projectsRepository
+      .createQueryBuilder('project')
+      .innerJoin('project.publicationStatus', 'status')
+      .select('project.id')
+      .where('status.name = :approved', {
+        approved: PublicationStatusName.APPROVED,
+      })
+      .andWhere('project.isPublic = true');
+
+    if (year) {
+      qb.andWhere('project.year = :year', { year });
+    }
+
+    // Al menos una de las tecnologías marcadas (OR)
+    if (technologyIds?.length) {
+      qb.andWhere(
+        `project.id IN (
+          SELECT pt.project_id FROM project_technologies pt
+          WHERE pt.technology_id IN (:...technologyIds)
+        )`,
+        { technologyIds },
+      );
+    }
+
+    if (categoryId) {
+      qb.andWhere('project.category = :categoryId', { categoryId });
+    }
+
+    // Cada palabra tiene que aparecer en el título o en la descripción
+    const words = (search ?? '').split(/\s+/).filter(Boolean).slice(0, 5);
+    words.forEach((word, i) => {
+      qb.andWhere(
+        `(project.title ILIKE :w${i} OR project.description ILIKE :w${i})`,
+        { [`w${i}`]: `%${escapeLike(word)}%` },
+      );
     });
-    return paginate(projects.map((project: Project) => this.toPublicCard(project)), total, pagination);
+
+    const [matches, total] = await qb
+      .orderBy('project.year', 'DESC')
+      .addOrderBy('project.id', 'DESC')
+      .skip(skip)
+      .take(take)
+      .getManyAndCount();
+
+    const ids = matches.map((project) => project.id);
+
+    const projects = ids.length
+      ? await this.projectsRepository.find({
+          where: { id: In(ids) },
+          relations: RELATIONS,
+        })
+      : [];
+
+    const byId = new Map(projects.map((project) => [project.id, project]));
+    const data = ids.flatMap((id) => {
+      const project = byId.get(id);
+      return project ? [this.toPublicCard(project)] : [];
+    });
+
+    return paginate(data, total, query);
   }
 
   async findPublicById(id: number) {
@@ -52,13 +111,26 @@ export class ProjectsService {
     };
   }
 
+  async findPublicYears(): Promise<number[]> {
+    const rows = await this.projectsRepository
+      .createQueryBuilder('project')
+      .innerJoin('project.publicationStatus', 'status')
+      .select('DISTINCT project.year', 'year')
+      .where('status.name = :approved', { approved: PublicationStatusName.APPROVED })
+      .andWhere('project.isPublic = true')
+      .orderBy('project.year', 'DESC')
+      .getRawMany<{ year: number }>();
+
+    return rows.map((row) => row.year);
+  }
+
   private sortedMedia(project: Project) {
     return [...project.multimedia].sort(
       (a, b) => a.displayOrder - b.displayOrder,
     );
   }
 
-  private toPublicCard(project: Project) {
+  private toPublicCard(project: Project): PublicProjectCard {
     const [cover] = this.sortedMedia(project);
     return {
       id: project.id,
