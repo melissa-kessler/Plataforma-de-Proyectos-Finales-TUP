@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/users/pending"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+order: 2000

@@ -2,8 +2,14 @@ import { Module } from '@nestjs/common';
 import { createObserveModule } from '@nestjs/observe';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthenticationModule } from '@nestjs/authentication';
+import { AuthorizationModule } from '@nestjs/authorization';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { UsersModule } from './users/users.module';
+import { AuthModule } from './auth/auth.module';
+import { SeedModule } from './seed/seed.module';
+import { AppMailModule } from './mail/mail.module';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -37,6 +43,26 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         synchronize: configService.get<string>('NODE_ENV') !== 'production',
       }),
     }),
+    AuthenticationModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        accessToken: {
+          key: configService.getOrThrow<string>('JWT_SECRET'),
+          issuer: 'platform-projects-api',
+          audience: 'platform-projects-web',
+          ttl: '15m',
+        },
+        passwordReset: {
+          url: `${configService.get<string>('FRONTEND_URL')}/restablecer-contrasena`,
+          ttl: '1h',
+        },
+      }),
+    }),
+    AuthorizationModule.forRoot(),
+    UsersModule,
+    AuthModule,
+    SeedModule,
+    AppMailModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { PublicFooter, PublicHeader, SiteLayout } from "@/components";
+import { PublicFooter, SiteLayout } from "@/components";
+import { SiteHeader } from "@/app/_components/site-header";
 
 /**
  * Layout compartido por las páginas públicas (inicio, catálogo, detalle, perfiles).
@@ -7,7 +8,7 @@ import { PublicFooter, PublicHeader, SiteLayout } from "@/components";
  */
 export default function PublicLayout({ children }: { children: ReactNode }) {
   return (
-    <SiteLayout header={<PublicHeader />} footer={<PublicFooter />}>
+    <SiteLayout header={<SiteHeader />} footer={<PublicFooter />}>
       {children}
     </SiteLayout>
   );

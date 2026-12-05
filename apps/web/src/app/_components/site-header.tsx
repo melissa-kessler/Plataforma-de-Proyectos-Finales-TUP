@@ -1,0 +1,38 @@
+import { Suspense } from "react";
+import { Button, Navbar, PublicHeader, TopBar } from "@/components";
+import { NAV_LINKS, ROUTES, SITE, TOP_BAR_LINKS } from "@/constants";
+import { getCurrentUser } from "@/lib/auth/dal";
+import { AuthenticatedHeader } from "./authenticated-header";
+
+function HeaderFallback() {
+  return (
+    <>
+      <TopBar text={SITE.topBarText} links={[...TOP_BAR_LINKS]} />
+      <Navbar links={[...NAV_LINKS.publico]}>
+        <Button href={ROUTES.login} size="sm" className="px-[22px]">
+          Ingresar
+        </Button>
+      </Navbar>
+    </>
+  );
+}
+
+async function SiteHeaderContent() {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    return <PublicHeader />;
+  }
+
+  const fullName = `${user.firstName} ${user.lastName}`.trim() || user.email;
+
+  return <AuthenticatedHeader name={fullName} roles={user.roles} />;
+}
+
+export function SiteHeader() {
+  return (
+    <Suspense fallback={<HeaderFallback />}>
+      <SiteHeaderContent />
+    </Suspense>
+  );
+}
