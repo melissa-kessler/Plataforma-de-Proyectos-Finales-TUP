@@ -1,23 +1,47 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Project } from '../projects/entities/project.entity';
+import { PublicationStatus } from '../publication-statuses/entities/publication-status.entity';
 import { PublicationStatusName } from '../publication-statuses/publication-statuses.constants';
-import { DecideReviewDto } from './dto/decide-review.dto';
+import type { SafeUser } from '../users/entities/user.entity';
+import { DecideReviewDto, ReviewDecision } from './dto/decide-review.dto';
+import { Review } from './entities/review.entity';
+
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Qué estado queda el proyecto según la decisión del docente. */
+const DECISION_TO_STATUS: Record<ReviewDecision, PublicationStatusName> = {
+  [ReviewDecision.APPROVED]: PublicationStatusName.APPROVED,
+  [ReviewDecision.OBSERVED]: PublicationStatusName.OBSERVED,
+  [ReviewDecision.REJECTED]: PublicationStatusName.REJECTED,
+};
 
 @Injectable()
 export class ReviewsService {
   constructor(
     @InjectRepository(Project)
     private readonly projectsRepository: Repository<Project>,
+    @InjectRepository(PublicationStatus)
+    private readonly statusRepository: Repository<PublicationStatus>,
+    @InjectRepository(Review)
+    private readonly reviewsRepository: Repository<Review>,
   ) {}
 
   /** Proyectos enviados que esperan dictamen, los más viejos primero. */
   async findQueue() {
     const projects = await this.projectsRepository.find({
-      where: { publicationStatus: { name: PublicationStatusName.PENDING } },
+            where: {
+        publicationStatus: {
+          name: In([
+            PublicationStatusName.PENDING,
+            PublicationStatusName.OBSERVED,
+            PublicationStatusName.APPROVED,
+            PublicationStatusName.REJECTED,
+          ]),
+        },
+      },
       relations: { creator: true, publicationStatus: true },
       order: { submittedAt: 'ASC' },
     });
@@ -35,8 +59,70 @@ export class ReviewsService {
     }));
   }
 
-  // TODO (paso 7): guardar el dictamen, cambiar el estado y registrar el historial
-  decide(projectId: number, dto: DecideReviewDto) {
-    return { projectId, ...dto };
+  /** El docente aprueba, observa o rechaza un proyecto pendiente. */
+  async decide(projectId: number, dto: DecideReviewDto, reviewer: SafeUser) {
+    // 1. El proyecto tiene que existir y estar pendiente
+    const project = await this.projectsRepository.findOne({
+      where: { id: projectId },
+      relations: { publicationStatus: true },
+    });
+    if (!project) {
+      throw new NotFoundException('Proyecto no encontrado');
+    }
+    if (project.publicationStatus.name !== PublicationStatusName.PENDING) {
+      throw new ConflictException('El proyecto no está pendiente de revisión');
+    }
+
+   
+
+    // 2. Cambiar el estado del proyecto
+    const newStatus = await this.statusRepository.findOneByOrFail({
+      name: DECISION_TO_STATUS[dto.decision],
+    });
+    project.publicationStatus = newStatus;
+    project.reviewedAt = new Date();
+    project.reviewComments = dto.comment;
+    await this.projectsRepository.save(project);
+
+    // 3. Guardar el dictamen en el historial
+    const review = await this.reviewsRepository.save(
+      this.reviewsRepository.create({
+        project: { id: project.id },
+        reviewer: { id: reviewer.id },
+        decision: dto.decision,
+        comment: dto.comment,
+      }),
+    );
+
+    return {
+      reviewId: review.id,
+      projectId: project.id,
+      status: newStatus.name,
+      reviewedAt: project.reviewedAt,
+    };
   }
+
+
+     /** Historial de dictámenes de un proyecto, el más reciente primero. */
+  async findHistory(projectId: number) {
+    const exists = await this.projectsRepository.existsBy({ id: projectId });
+    if (!exists) {
+      throw new NotFoundException('Proyecto no encontrado');
+    }
+
+    const reviews = await this.reviewsRepository.find({
+      where: { project: { id: projectId } },
+      relations: { reviewer: true },
+      order: { createdAt: 'DESC' },
+    });
+
+    return reviews.map((review) => ({
+      id: review.id,
+      decision: review.decision,
+      comment: review.comment,
+      reviewer: `${review.reviewer.firstName} ${review.reviewer.lastName}`,
+      createdAt: review.createdAt,
+    }));
+  }
+  
 }

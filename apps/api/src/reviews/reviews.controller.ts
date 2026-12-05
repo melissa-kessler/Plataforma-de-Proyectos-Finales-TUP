@@ -1,5 +1,7 @@
 import { Body, Controller, Get, Param, ParseIntPipe, Post } from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
+import type { SafeUser } from '../users/entities/user.entity';
 import { ReviewPolicy } from './review.policy';
 import { ReviewsService } from './reviews.service';
 import { DecideReviewDto } from './dto/decide-review.dto';
@@ -15,13 +17,24 @@ export class ReviewsController {
     return this.reviewsService.findQueue();
   }
 
+  /** GET /api/reviews/:projectId/history: historial de dictámenes */
+  @Get(':projectId/history')
+  @Can(ReviewPolicy, 'viewQueue') // TODO: que el alumno dueño también lo pueda ver
+  findHistory(@Param('projectId', ParseIntPipe) projectId: number) {
+    return this.reviewsService.findHistory(projectId);
+  }
+
   /** POST /api/reviews/:projectId/decision: dictaminar un proyecto */
   @Post(':projectId/decision')
   @Can(ReviewPolicy, 'decide')
   decide(
     @Param('projectId', ParseIntPipe) projectId: number,
     @Body() dto: DecideReviewDto,
+    @CurrentUser() user: SafeUser,
   ) {
-    return this.reviewsService.decide(projectId, dto);
+    return this.reviewsService.decide(projectId, dto, user);
   }
 }
+
+
+
