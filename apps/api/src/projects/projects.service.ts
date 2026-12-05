@@ -38,7 +38,7 @@ export class ProjectsService {
     const qb = this.projectsRepository
       .createQueryBuilder('project')
       .innerJoin('project.publicationStatus', 'status')
-      .select('project.id')
+      .select(['project.id', 'project.year'])
       .where('status.name = :approved', {
         approved: PublicationStatusName.APPROVED,
       })
