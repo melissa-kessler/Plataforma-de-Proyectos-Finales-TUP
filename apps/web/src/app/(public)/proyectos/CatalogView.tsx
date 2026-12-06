@@ -15,8 +15,8 @@ import {
   FilterGroup,
   FilterPanel,
 } from '@/components/ui/navigation/FilterPanel';
-import { ProjectCard } from '@/components/features/projects/ProjectCard';
 import { Pagination } from '@/components/ui/navigation/Pagination';
+import { ProjectCard } from '@/components/features/projects/ProjectCard';
 
 interface ActiveFilters {
   search: string;
@@ -102,6 +102,13 @@ export function CatalogView({
   const hasAnyFilterOrSearch =
     activeFiltersCount > 0 || Boolean(activeFilters.search);
 
+  const hasFilterOptions =
+    filterOptions.years.length > 0 ||
+    filterOptions.technologies.length > 0 ||
+    filterOptions.categories.length > 0;
+
+  const showSidebar = hasFilterOptions || hasAnyFilterOrSearch;
+
   return (
     <div className="min-h-full bg-[#FBF7F8]">
       {/* Cabecera del catálogo */}
@@ -165,97 +172,101 @@ export function CatalogView({
               </span>{' '}
               {catalog.meta.total === 1 ? 'proyecto' : 'proyectos'}
             </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setMobileFiltersOpen((prev) => !prev)}
-            >
-              {mobileFiltersOpen
-                ? 'Ocultar filtros'
-                : `Filtros${activeFiltersCount > 0 ? ` (${activeFiltersCount})` : ''}`}
-            </Button>
+            {showSidebar && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setMobileFiltersOpen((prev) => !prev)}
+              >
+                {mobileFiltersOpen
+                  ? 'Ocultar filtros'
+                  : `Filtros${activeFiltersCount > 0 ? ` (${activeFiltersCount})` : ''}`}
+              </Button>
+            )}
           </div>
 
-          {/* Sidebar de filtros */}
-          <div
-            className={`lg:col-span-3 ${
-              mobileFiltersOpen ? 'block' : 'hidden lg:block'
-            }`}
-          >
-            <FilterPanel
-              onClear={hasAnyFilterOrSearch ? handleClearAll : undefined}
+          {/* Sidebar de filtros (se oculta si el catálogo está completamente vacío) */}
+          {showSidebar && (
+            <div
+              className={`lg:col-span-3 ${
+                mobileFiltersOpen ? 'block' : 'hidden lg:block'
+              }`}
             >
-              {filterOptions.years.length > 0 && (
-                <FilterGroup legend="Año">
-                  {filterOptions.years.map((year) => {
-                    const checked = activeFilters.year === year;
-                    return (
-                      <Checkbox
-                        key={year}
-                        label={year}
-                        checked={checked}
-                        onChange={() =>
-                          navigateWithFilters(
-                            {
-                              ...activeFilters,
-                              search: searchText,
-                              year: checked ? undefined : year,
-                            },
-                            1,
-                          )
-                        }
-                      />
-                    );
-                  })}
-                </FilterGroup>
-              )}
+              <FilterPanel
+                onClear={hasAnyFilterOrSearch ? handleClearAll : undefined}
+              >
+                {filterOptions.years.length > 0 && (
+                  <FilterGroup legend="Año">
+                    {filterOptions.years.map((year) => {
+                      const checked = activeFilters.year === year;
+                      return (
+                        <Checkbox
+                          key={year}
+                          label={year}
+                          checked={checked}
+                          onChange={() =>
+                            navigateWithFilters(
+                              {
+                                ...activeFilters,
+                                search: searchText,
+                                year: checked ? undefined : year,
+                              },
+                              1,
+                            )
+                          }
+                        />
+                      );
+                    })}
+                  </FilterGroup>
+                )}
 
-              {filterOptions.technologies.length > 0 && (
-                <FilterGroup legend="Tecnología">
-                  {filterOptions.technologies.map((tech) => (
-                    <Checkbox
-                      key={tech.id}
-                      label={tech.name}
-                      checked={activeFilters.technologyIds.includes(tech.id)}
-                      onChange={() => handleToggleTechnology(tech.id)}
-                    />
-                  ))}
-                </FilterGroup>
-              )}
-
-              {filterOptions.categories.length > 0 && (
-                <FilterGroup legend="Categoría">
-                  {filterOptions.categories.map((cat) => {
-                    const checked = activeFilters.categoryId === cat.id;
-                    return (
+                {filterOptions.technologies.length > 0 && (
+                  <FilterGroup legend="Tecnología">
+                    {filterOptions.technologies.map((tech) => (
                       <Checkbox
-                        key={cat.id}
-                        label={cat.name}
-                        checked={checked}
-                        onChange={() =>
-                          navigateWithFilters(
-                            {
-                              ...activeFilters,
-                              search: searchText,
-                              categoryId: checked ? undefined : cat.id,
-                            },
-                            1,
-                          )
-                        }
+                        key={tech.id}
+                        label={tech.name}
+                        checked={activeFilters.technologyIds.includes(tech.id)}
+                        onChange={() => handleToggleTechnology(tech.id)}
                       />
-                    );
-                  })}
-                </FilterGroup>
-              )}
-            </FilterPanel>
-          </div>
+                    ))}
+                  </FilterGroup>
+                )}
+
+                {filterOptions.categories.length > 0 && (
+                  <FilterGroup legend="Categoría">
+                    {filterOptions.categories.map((cat) => {
+                      const checked = activeFilters.categoryId === cat.id;
+                      return (
+                        <Checkbox
+                          key={cat.id}
+                          label={cat.name}
+                          checked={checked}
+                          onChange={() =>
+                            navigateWithFilters(
+                              {
+                                ...activeFilters,
+                                search: searchText,
+                                categoryId: checked ? undefined : cat.id,
+                              },
+                              1,
+                            )
+                          }
+                        />
+                      );
+                    })}
+                  </FilterGroup>
+                )}
+              </FilterPanel>
+            </div>
+          )}
 
           {/* Grilla de resultados, paginación y estado vacío / error */}
           <div
-            className={`space-y-6 transition-opacity lg:col-span-9 ${
-              isPending ? 'pointer-events-none opacity-60' : 'opacity-100'
-            }`}
+            className={`space-y-6 transition-opacity ${
+              showSidebar ? 'lg:col-span-9' : 'lg:col-span-12'
+            } ${isPending ? 'pointer-events-none opacity-60' : 'opacity-100'}`}
           >
             <div className="hidden items-center justify-between lg:flex">
               <p className="text-sm text-ink-muted">
@@ -299,11 +310,16 @@ export function CatalogView({
                 <h2 className="text-lg font-bold">
                   {errorMessage
                     ? 'No pudimos cargar los proyectos'
-                    : 'No encontramos proyectos con esos criterios'}
+                    : hasAnyFilterOrSearch
+                      ? 'No encontramos proyectos con esos criterios'
+                      : 'Aún no hay proyectos publicados'}
                 </h2>
                 <p className="mx-auto max-w-md text-sm text-ink-muted">
-                  {errorMessage ??
-                    'Probá quitando alguno de los filtros activos o buscando con otra palabra clave.'}
+                  {errorMessage
+                    ? errorMessage
+                    : hasAnyFilterOrSearch
+                      ? 'Probá quitando alguno de los filtros activos o buscando con otra palabra clave.'
+                      : 'Todavía no hay trabajos finales aprobados disponibles para ver en el catálogo.'}
                 </p>
 
                 {errorMessage ? (
