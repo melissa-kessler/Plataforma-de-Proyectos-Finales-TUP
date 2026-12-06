@@ -29,12 +29,14 @@ interface CatalogViewProps {
   catalog: PaginatedResult<ProjectSummary>;
   filterOptions: CatalogFilterOptions;
   activeFilters: ActiveFilters;
+  errorMessage?: string;
 }
 
 export function CatalogView({
   catalog,
   filterOptions,
   activeFilters,
+  errorMessage,
 }: CatalogViewProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -249,7 +251,7 @@ export function CatalogView({
             </FilterPanel>
           </div>
 
-          {/* Grilla de resultados y paginación */}
+          {/* Grilla de resultados, paginación y estado vacío / error */}
           <div
             className={`space-y-6 transition-opacity lg:col-span-9 ${
               isPending ? 'pointer-events-none opacity-60' : 'opacity-100'
@@ -270,7 +272,7 @@ export function CatalogView({
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
                   {catalog.data.map((project) => (
                     <ProjectCard
-                      key={project.href}
+                      key={project.id}
                       project={project}
                       variant="catalog"
                     />
@@ -290,25 +292,44 @@ export function CatalogView({
                 />
               </>
             ) : (
-              <div className="space-y-3 rounded-2xl border border-line-soft bg-white p-12 text-center">
+              <div
+                role={errorMessage ? 'alert' : undefined}
+                className="space-y-3 rounded-2xl border border-line-soft bg-white p-12 text-center"
+              >
                 <h2 className="text-lg font-bold">
-                  No encontramos proyectos con esos criterios
+                  {errorMessage
+                    ? 'No pudimos cargar los proyectos'
+                    : 'No encontramos proyectos con esos criterios'}
                 </h2>
                 <p className="mx-auto max-w-md text-sm text-ink-muted">
-                  Probá quitando alguno de los filtros activos o buscando con
-                  otra palabra clave.
+                  {errorMessage ??
+                    'Probá quitando alguno de los filtros activos o buscando con otra palabra clave.'}
                 </p>
-                {hasAnyFilterOrSearch && (
+
+                {errorMessage ? (
                   <div className="pt-2">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={handleClearAll}
+                      onClick={() => startTransition(() => router.refresh())}
                     >
-                      Limpiar filtros
+                      Reintentar
                     </Button>
                   </div>
+                ) : (
+                  hasAnyFilterOrSearch && (
+                    <div className="pt-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleClearAll}
+                      >
+                        Limpiar filtros
+                      </Button>
+                    </div>
+                  )
                 )}
               </div>
             )}

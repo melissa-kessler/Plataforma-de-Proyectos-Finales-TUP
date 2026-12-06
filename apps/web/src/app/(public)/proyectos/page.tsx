@@ -40,30 +40,56 @@ async function CatalogContent({ searchParams }: ProjectsPageProps) {
 
   const page = Math.max(1, Number(params.page) || 1);
 
-  const [catalog, filterOptions] = await Promise.all([
-    getPublicCatalog({
-      search,
-      year,
-      categoryId,
-      technologyIds,
-      page,
-      limit: 9,
-    }),
-    getPublicCatalogFilterOptions(),
-  ]);
-
-  return (
-    <CatalogView
-      catalog={catalog}
-      filterOptions={filterOptions}
-      activeFilters={{
+  try {
+    const [catalog, filterOptions] = await Promise.all([
+      getPublicCatalog({
         search,
         year,
         categoryId,
         technologyIds,
-      }}
-    />
-  );
+        page,
+        limit: 9,
+      }),
+      getPublicCatalogFilterOptions(),
+    ]);
+
+    return (
+      <CatalogView
+        catalog={catalog}
+        filterOptions={filterOptions}
+        activeFilters={{
+          search,
+          year,
+          categoryId,
+          technologyIds,
+        }}
+      />
+    );
+  } catch {
+    return (
+      <CatalogView
+        catalog={{
+          data: [],
+          meta: {
+            total: 0,
+            page: 1,
+            limit: 9,
+            totalPages: 0,
+            hasNextPage: false,
+            hasPreviousPage: false,
+          },
+        }}
+        filterOptions={{ years: [], categories: [], technologies: [] }}
+        activeFilters={{
+          search,
+          year,
+          categoryId,
+          technologyIds,
+        }}
+        errorMessage="No pudimos cargar los proyectos en este momento. Intentá nuevamente en unos instantes."
+      />
+    );
+  }
 }
 
 export default function ProjectsPage({ searchParams }: ProjectsPageProps) {
