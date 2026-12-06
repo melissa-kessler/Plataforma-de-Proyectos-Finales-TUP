@@ -124,6 +124,42 @@ export class ProjectsService {
     return rows.map((row) => row.year);
   }
 
+  async findPublicCategories(): Promise<{ id: number; name: string }[]> {
+    const rows = await this.projectsRepository
+      .createQueryBuilder('project')
+      .innerJoin('project.publicationStatus', 'status')
+      .innerJoin('project.category', 'category')
+      .select(['category.id AS id', 'category.name AS name'])
+      .where('status.name = :approved', {
+        approved: PublicationStatusName.APPROVED,
+      })
+      .andWhere('project.isPublic = true')
+      .groupBy('category.id')
+      .addGroupBy('category.name')
+      .orderBy('category.name', 'ASC')
+      .getRawMany<{ id: number; name: string }>();
+
+    return rows.map((row) => ({ id: Number(row.id), name: row.name }));
+  }
+
+  async findPublicTechnologies(): Promise<{ id: number; name: string }[]> {
+    const rows = await this.projectsRepository
+      .createQueryBuilder('project')
+      .innerJoin('project.publicationStatus', 'status')
+      .innerJoin('project.technologies', 'technology')
+      .select(['technology.id AS id', 'technology.name AS name'])
+      .where('status.name = :approved', {
+        approved: PublicationStatusName.APPROVED,
+      })
+      .andWhere('project.isPublic = true')
+      .groupBy('technology.id')
+      .addGroupBy('technology.name')
+      .orderBy('technology.name', 'ASC')
+      .getRawMany<{ id: number; name: string }>();
+
+    return rows.map((row) => ({ id: Number(row.id), name: row.name }));
+  }
+
   private sortedMedia(project: Project) {
     return [...project.multimedia].sort(
       (a, b) => a.displayOrder - b.displayOrder,

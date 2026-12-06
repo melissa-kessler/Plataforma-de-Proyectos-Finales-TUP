@@ -26,6 +26,20 @@ export class ProjectsController {
   }
 
   @Public()
+  @Get('catalog/categories')
+  @ApiOperation({ summary: 'List of categories with at least one approved public project' })
+  findPublicCategories() {
+    return this.projectsService.findPublicCategories();
+  }
+
+  @Public()
+  @Get('catalog/technologies')
+  @ApiOperation({ summary: 'List of technologies used in at least one approved public project' })
+  findPublicTechnologies() {
+    return this.projectsService.findPublicTechnologies();
+  }
+
+  @Public()
   @Get('catalog/:id')
   @ApiOperation({ summary: 'Detail of a project from the public catalog' })
   findPublicById(@Param('id', ParseIntPipe) id: number) {
