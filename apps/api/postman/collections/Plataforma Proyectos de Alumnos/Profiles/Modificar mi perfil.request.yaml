@@ -1,0 +1,29 @@
+$kind: http-request
+url: "{{baseUrl}}/profiles/me"
+method: PATCH
+body:
+  type: json
+  content: "{\r
+
+    \r
+
+    \    \"avatarUrl\": null,\r
+
+    \    \"publicEmail\": \"contact@example.utn.com\",\r
+
+    \    \"bio\": \"Estudiante de programación en UTN\",\r
+
+    \    \"githubUrl\": \"https://github.com/usuario\",\r
+
+    \    \"linkedinUrl\": \"https://linkdin.com/usuario\",\r
+
+    \    \"websiteUrl\": \"https://website.com/usuario\",\r
+
+    \    \"isPublic\": true\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+order: 2424
