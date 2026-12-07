@@ -5,7 +5,9 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   Index,
+  OneToOne,
 } from 'typeorm';
+import { Profile } from '../../profiles/entities/profile.entity';
 
 export enum UserRole {
   ADMIN = 'admin',
@@ -53,6 +55,9 @@ export class User {
     default: UserStatus.PENDING,
   })
   status: UserStatus;
+
+  @OneToOne(() => Profile, (profile) => profile.user)
+  profile?: Profile;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
