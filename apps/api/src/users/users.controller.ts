@@ -50,7 +50,7 @@ export class UsersController {
   @Get(':id')
   @Can(UserPolicy, 'view', param('id'))
   findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.usersService.findOneOrFail(id);
+    return this.usersService.findOneWithProfile(id);
   }
 
   @Patch(':id')

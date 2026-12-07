@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PasswordHasher } from '@nestjs/authentication';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { User, UserRole, UserStatus } from '../users/entities/user.entity';
+import { Profile } from '../profiles/entities/profile.entity';
 
 @Injectable()
 export class SeedService {
@@ -11,6 +12,8 @@ export class SeedService {
   constructor(
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
+    @InjectRepository(Profile)
+    private readonly profilesRepository: Repository<Profile>,
     private readonly passwordHasher: PasswordHasher,
   ) {}
 
@@ -44,7 +47,7 @@ export class SeedService {
       },
     ];
 
-    const result = await this.usersRepository
+    const usersResult = await this.usersRepository
       .createQueryBuilder()
       .insert()
       .into(User)
@@ -52,8 +55,26 @@ export class SeedService {
       .orIgnore()
       .execute();
 
+    const seededUsers = await this.usersRepository.find({
+      where: { email: In(users.map((user) => user.email)) },
+      select: { id: true, roles: true },
+    });
+
+    const profiles = seededUsers.map((user) => ({
+      userId: user.id,
+      isPublic: user.roles.includes(UserRole.STUDENT),
+    }));
+
+    const profilesResult = await this.profilesRepository
+      .createQueryBuilder()
+      .insert()
+      .into(Profile)
+      .values(profiles)
+      .orIgnore()
+      .execute();
+
     this.logger.log(
-      `Seed completada (${result.identifiers.filter(Boolean).length} usuarios insertados).`,
+      `Seed completada (${usersResult.identifiers.filter(Boolean).length} usuarios y ${profilesResult.identifiers.filter(Boolean).length} perfiles insertados).`,
     );
   }
 }

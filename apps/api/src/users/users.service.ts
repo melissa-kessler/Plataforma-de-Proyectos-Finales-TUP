@@ -9,6 +9,7 @@ import { TokenService } from '@nestjs/authentication';
 import {
   type PublicStudent,
   type SafeUser,
+  type SafeUserWithProfile,
   User,
   UserRole,
   UserStatus,
@@ -18,6 +19,7 @@ import type { UpdateUserDto } from './dto/update-user.dto';
 import type { PaginationDto } from '../common/dto/pagination.dto';
 import type { ApproveUserDto } from './dto/approve-user.dto';
 import { paginate, type PaginatedResult } from '../common/pagination';
+import { ProfilesService } from '../profiles/profiles.service';
 
 @Injectable()
 export class UsersService {
@@ -25,6 +27,7 @@ export class UsersService {
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
     private readonly tokenService: TokenService,
+    private readonly profilesService: ProfilesService,
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<SafeUser> {
@@ -129,6 +132,22 @@ export class UsersService {
     return user;
   }
 
+  async findOneWithProfile(id: string): Promise<SafeUserWithProfile> {
+    const user = await this.usersRepository.findOne({
+      where: { id },
+      relations: { profile: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException(`Usuario con id ${id} no encontrado`);
+    }
+
+    return {
+      ...user,
+      profile: user.profile ?? null,
+    };
+  }
+
   findCredentials(email: string): Promise<User | null> {
     return this.usersRepository
       .createQueryBuilder('user')
@@ -189,7 +208,12 @@ export class UsersService {
       user.roles = approveUserDto.roles;
     }
 
-    return this.usersRepository.save(user);
+    const saved = await this.usersRepository.save(user);
+    const isPublic = saved.roles.includes(UserRole.STUDENT);
+
+    await this.profilesService.createDefault(saved.id, isPublic);
+
+    return saved;
   }
 
   async reactivate(id: string): Promise<SafeUser> {

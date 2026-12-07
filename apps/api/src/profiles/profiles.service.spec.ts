@@ -1,0 +1,399 @@
+import { Test, type TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { NotFoundException } from '@nestjs/common';
+import { ProfilesService } from './profiles.service';
+import { Profile } from './entities/profile.entity';
+import { type User, UserRole, UserStatus } from '../users/entities/user.entity';
+import { FindProfilesQueryDto } from './dto/find-profiles-query.dto';
+
+const makeUser = (overrides: Partial<User> = {}): User =>
+  ({
+    id: '06604ab8-e06b-4b22-a723-f47e2c67671f',
+    firstName: 'Alumno',
+    lastName: 'Prueba',
+    email: 'alumno@utn.edu.ar',
+    roles: [UserRole.STUDENT],
+    status: UserStatus.ACTIVE,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    ...overrides,
+  }) as User;
+
+const makeProfile = (overrides: Partial<Profile> = {}): Profile => {
+  const user = overrides.user ?? makeUser();
+
+  return {
+    userId: user.id,
+    isPublic: true,
+    avatarUrl: null,
+    publicEmail: null,
+    bio: null,
+    githubUrl: null,
+    linkedinUrl: null,
+    websiteUrl: null,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    user,
+    ...overrides,
+  } as Profile;
+};
+
+const makeQuery = (
+  overrides: Partial<
+    Pick<FindProfilesQueryDto, 'page' | 'limit' | 'search'>
+  > = {},
+): FindProfilesQueryDto =>
+  Object.assign(new FindProfilesQueryDto(), {
+    page: 1,
+    limit: 10,
+    ...overrides,
+  });
+
+const makeQueryBuilderMock = () => ({
+  insert: jest.fn().mockReturnThis(),
+  into: jest.fn().mockReturnThis(),
+  values: jest.fn().mockReturnThis(),
+  orIgnore: jest.fn().mockReturnThis(),
+  execute: jest.fn(),
+  innerJoin: jest.fn().mockReturnThis(),
+  addSelect: jest.fn().mockReturnThis(),
+  where: jest.fn().mockReturnThis(),
+  andWhere: jest.fn().mockReturnThis(),
+  orderBy: jest.fn().mockReturnThis(),
+  addOrderBy: jest.fn().mockReturnThis(),
+  skip: jest.fn().mockReturnThis(),
+  take: jest.fn().mockReturnThis(),
+  getManyAndCount: jest.fn(),
+});
+
+type QueryBuilderMock = ReturnType<typeof makeQueryBuilderMock>;
+
+const makeProfileRepoMock = (qb: QueryBuilderMock) => ({
+  findOne: jest.fn(),
+  findOneBy: jest.fn(),
+  create: jest.fn(),
+  save: jest.fn(),
+  createQueryBuilder: jest.fn().mockReturnValue(qb),
+});
+
+type ProfileRepoMock = ReturnType<typeof makeProfileRepoMock>;
+
+describe('ProfilesService', () => {
+  let service: ProfilesService;
+  let queryBuilderMock: QueryBuilderMock;
+  let profileRepoMock: ProfileRepoMock;
+
+  beforeEach(async () => {
+    queryBuilderMock = makeQueryBuilderMock();
+    profileRepoMock = makeProfileRepoMock(queryBuilderMock);
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        ProfilesService,
+        {
+          provide: getRepositoryToken(Profile),
+          useValue: profileRepoMock,
+        },
+      ],
+    }).compile();
+
+    service = module.get<ProfilesService>(ProfilesService);
+  });
+
+  describe('createDefault', () => {
+    it('deberia insertar el perfil inicial ignorando duplicados', async () => {
+      queryBuilderMock.execute.mockResolvedValue(undefined);
+
+      await service.createDefault('user-1', true);
+
+      expect(profileRepoMock.createQueryBuilder).toHaveBeenCalledTimes(1);
+      expect(queryBuilderMock.insert).toHaveBeenCalledTimes(1);
+      expect(queryBuilderMock.into).toHaveBeenCalledWith(Profile);
+      expect(queryBuilderMock.values).toHaveBeenCalledWith({
+        userId: 'user-1',
+        isPublic: true,
+      });
+      expect(queryBuilderMock.orIgnore).toHaveBeenCalledTimes(1);
+      expect(queryBuilderMock.execute).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('findMine', () => {
+    it('deberia devolver el perfil propio con isPublic y sin exponer datos privados de la cuenta', async () => {
+      const profile = makeProfile({
+        isPublic: false,
+        bio: 'Bio privada',
+        publicEmail: 'contacto@utn.edu.ar',
+      });
+      profileRepoMock.findOne.mockResolvedValue(profile);
+
+      const result = await service.findMine(profile.userId);
+
+      expect(profileRepoMock.findOne).toHaveBeenCalledWith({
+        where: { userId: profile.userId },
+        relations: { user: true },
+      });
+      expect(result).toEqual({
+        userId: profile.userId,
+        firstName: profile.user.firstName,
+        lastName: profile.user.lastName,
+        roles: profile.user.roles,
+        avatarUrl: null,
+        publicEmail: 'contacto@utn.edu.ar',
+        bio: 'Bio privada',
+        githubUrl: null,
+        linkedinUrl: null,
+        websiteUrl: null,
+        updatedAt: profile.updatedAt,
+        isPublic: false,
+      });
+      expect(result).not.toHaveProperty('email');
+      expect(result).not.toHaveProperty('status');
+      expect(result).not.toHaveProperty('user');
+    });
+
+    it('deberia fallar si el perfil no existe', async () => {
+      profileRepoMock.findOne.mockResolvedValue(null);
+
+      await expect(service.findMine('id-inexistente')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('updateMine', () => {
+    it('deberia actualizar los campos enviados, normalizar publicEmail y devolver el perfil actualizado', async () => {
+      const existing = makeProfile({
+        linkedinUrl: 'https://linkedin.com/in/alumno',
+      });
+      profileRepoMock.findOneBy.mockResolvedValue(existing);
+      profileRepoMock.save.mockImplementation((p: Profile) =>
+        Promise.resolve(p),
+      );
+      profileRepoMock.findOne.mockResolvedValue(existing);
+
+      const result = await service.updateMine(existing.userId, {
+        isPublic: false,
+        avatarUrl: 'https://example.com/avatar.png',
+        bio: 'Estudiante de programacion',
+        publicEmail: '  Contacto@UTN.edu.ar  ',
+        githubUrl: 'https://github.com/alumno',
+        websiteUrl: 'https://alumno.dev',
+      });
+
+      expect(profileRepoMock.findOneBy).toHaveBeenCalledWith({
+        userId: existing.userId,
+      });
+      expect(profileRepoMock.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          isPublic: false,
+          avatarUrl: 'https://example.com/avatar.png',
+          bio: 'Estudiante de programacion',
+          publicEmail: 'contacto@utn.edu.ar',
+          githubUrl: 'https://github.com/alumno',
+          linkedinUrl: 'https://linkedin.com/in/alumno',
+          websiteUrl: 'https://alumno.dev',
+        }),
+      );
+      expect(result.isPublic).toBe(false);
+      expect(result.publicEmail).toBe('contacto@utn.edu.ar');
+      expect(result.linkedinUrl).toBe('https://linkedin.com/in/alumno');
+    });
+
+    it('deberia limpiar los campos opcionales enviados en null sin modificar los omitidos', async () => {
+      const existing = makeProfile({
+        bio: 'Bio anterior',
+        publicEmail: 'contacto@utn.edu.ar',
+        githubUrl: 'https://github.com/alumno',
+        websiteUrl: 'https://alumno.dev',
+      });
+      profileRepoMock.findOneBy.mockResolvedValue(existing);
+      profileRepoMock.save.mockImplementation((p: Profile) =>
+        Promise.resolve(p),
+      );
+      profileRepoMock.findOne.mockResolvedValue(existing);
+
+      const result = await service.updateMine(existing.userId, {
+        bio: null,
+        publicEmail: null,
+        githubUrl: null,
+      });
+
+      expect(profileRepoMock.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bio: null,
+          publicEmail: null,
+          githubUrl: null,
+          websiteUrl: 'https://alumno.dev',
+        }),
+      );
+      expect(result.bio).toBeNull();
+      expect(result.publicEmail).toBeNull();
+      expect(result.githubUrl).toBeNull();
+      expect(result.websiteUrl).toBe('https://alumno.dev');
+    });
+
+    it('deberia crear el perfil si el usuario todavia no tiene uno al actualizar', async () => {
+      const created = makeProfile({ bio: null });
+      profileRepoMock.findOneBy.mockResolvedValue(null);
+      profileRepoMock.create.mockReturnValue(created);
+      profileRepoMock.save.mockImplementation((p: Profile) =>
+        Promise.resolve(p),
+      );
+      profileRepoMock.findOne.mockResolvedValue(created);
+
+      const result = await service.updateMine(created.userId, {
+        bio: 'Primera bio',
+      });
+
+      expect(profileRepoMock.create).toHaveBeenCalledWith({
+        userId: created.userId,
+      });
+      expect(profileRepoMock.save).toHaveBeenCalledWith(
+        expect.objectContaining({ bio: 'Primera bio' }),
+      );
+      expect(result.bio).toBe('Primera bio');
+    });
+  });
+
+  describe('findPublic', () => {
+    it('deberia devolver los perfiles publicos de usuarios activos y la metadata de paginacion', async () => {
+      const profile = makeProfile({ bio: 'Bio publica' });
+      const query = makeQuery({ page: 2, limit: 5 });
+      queryBuilderMock.getManyAndCount.mockResolvedValue([[profile], 12]);
+
+      const result = await service.findPublic(query);
+
+      expect(profileRepoMock.createQueryBuilder).toHaveBeenCalledWith(
+        'profile',
+      );
+      expect(queryBuilderMock.innerJoin).toHaveBeenCalledWith(
+        'profile.user',
+        'user',
+      );
+      expect(queryBuilderMock.addSelect).toHaveBeenCalledWith([
+        'user.id',
+        'user.firstName',
+        'user.lastName',
+        'user.roles',
+      ]);
+      expect(queryBuilderMock.where).toHaveBeenCalledWith(
+        'profile.isPublic = :isPublic',
+        { isPublic: true },
+      );
+      expect(queryBuilderMock.andWhere).toHaveBeenCalledTimes(1);
+      expect(queryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'user.status = :status',
+        { status: UserStatus.ACTIVE },
+      );
+      expect(queryBuilderMock.orderBy).toHaveBeenCalledWith(
+        'user.lastName',
+        'ASC',
+      );
+      expect(queryBuilderMock.addOrderBy).toHaveBeenNthCalledWith(
+        1,
+        'user.firstName',
+        'ASC',
+      );
+      expect(queryBuilderMock.addOrderBy).toHaveBeenNthCalledWith(
+        2,
+        'profile.userId',
+        'ASC',
+      );
+      expect(queryBuilderMock.skip).toHaveBeenCalledWith(5);
+      expect(queryBuilderMock.take).toHaveBeenCalledWith(5);
+      expect(result.data).toEqual([
+        {
+          userId: profile.userId,
+          firstName: profile.user.firstName,
+          lastName: profile.user.lastName,
+          roles: profile.user.roles,
+          avatarUrl: null,
+          publicEmail: null,
+          bio: 'Bio publica',
+          githubUrl: null,
+          linkedinUrl: null,
+          websiteUrl: null,
+          updatedAt: profile.updatedAt,
+        },
+      ]);
+      expect(result.data[0]).not.toHaveProperty('isPublic');
+      expect(result.data[0]).not.toHaveProperty('email');
+      expect(result.data[0]).not.toHaveProperty('user');
+      expect(result.meta).toEqual({
+        total: 12,
+        page: 2,
+        limit: 5,
+        totalPages: 3,
+        hasNextPage: true,
+        hasPreviousPage: true,
+      });
+    });
+
+    it('deberia aplicar el filtro de busqueda normalizado cuando se envia search', async () => {
+      const profile = makeProfile();
+      const query = makeQuery({ search: '  Alumno Prueba  ' });
+      queryBuilderMock.getManyAndCount.mockResolvedValue([[profile], 1]);
+
+      await service.findPublic(query);
+
+      expect(queryBuilderMock.andWhere).toHaveBeenCalledTimes(2);
+      expect(queryBuilderMock.andWhere).toHaveBeenNthCalledWith(
+        2,
+        `(user.firstName ILIKE :search OR user.lastName ILIKE :search OR (user.firstName || ' ' || user.lastName) ILIKE :search)`,
+        { search: '%Alumno Prueba%' },
+      );
+    });
+
+    it('deberia ignorar el filtro search si solo contiene espacios', async () => {
+      const query = makeQuery({ search: '   ' });
+      queryBuilderMock.getManyAndCount.mockResolvedValue([[], 0]);
+
+      await service.findPublic(query);
+
+      expect(queryBuilderMock.andWhere).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('findPublicByUserId', () => {
+    it('deberia devolver el perfil publico si existe y el usuario esta activo', async () => {
+      const profile = makeProfile({ bio: 'Bio publica' });
+      profileRepoMock.findOne.mockResolvedValue(profile);
+
+      const result = await service.findPublicByUserId(profile.userId);
+
+      expect(profileRepoMock.findOne).toHaveBeenCalledWith({
+        where: {
+          userId: profile.userId,
+          isPublic: true,
+          user: { status: UserStatus.ACTIVE },
+        },
+        relations: { user: true },
+      });
+      expect(result).toEqual({
+        userId: profile.userId,
+        firstName: profile.user.firstName,
+        lastName: profile.user.lastName,
+        roles: profile.user.roles,
+        avatarUrl: null,
+        publicEmail: null,
+        bio: 'Bio publica',
+        githubUrl: null,
+        linkedinUrl: null,
+        websiteUrl: null,
+        updatedAt: profile.updatedAt,
+      });
+      expect(result).not.toHaveProperty('isPublic');
+      expect(result).not.toHaveProperty('email');
+      expect(result).not.toHaveProperty('user');
+    });
+
+    it('deberia fallar si el perfil no existe o no es publico', async () => {
+      profileRepoMock.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.findPublicByUserId('id-inexistente'),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+});

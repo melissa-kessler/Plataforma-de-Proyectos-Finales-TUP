@@ -12,6 +12,8 @@ import {
   UserStatus,
 } from './entities/user.entity';
 import { PaginationDto } from '../common/dto/pagination.dto';
+import { ProfilesService } from '../profiles/profiles.service';
+import type { Profile } from '../profiles/entities/profile.entity';
 
 const makeSafeUser = (overrides: Partial<SafeUser> = {}): SafeUser => ({
   id: '06604ab8-e06b-4b22-a723-f47e2c67671f',
@@ -34,6 +36,21 @@ const makeUserEntity = (overrides: Partial<User> = {}): User =>
 
 const makePagination = (page = 1, limit = 10): PaginationDto =>
   Object.assign(new PaginationDto(), { page, limit });
+
+const makeProfile = (overrides: Partial<Profile> = {}): Profile =>
+  ({
+    userId: '06604ab8-e06b-4b22-a723-f47e2c67671f',
+    isPublic: false,
+    avatarUrl: null,
+    publicEmail: null,
+    bio: null,
+    githubUrl: null,
+    linkedinUrl: null,
+    websiteUrl: null,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    ...overrides,
+  }) as Profile;
 
 describe('UsersService', () => {
   let service: UsersService;
@@ -59,6 +76,10 @@ describe('UsersService', () => {
     revokeAll: jest.fn(),
   };
 
+  const profilesServiceMock = {
+    createDefault: jest.fn(),
+  };
+
   beforeEach(async () => {
     jest.resetAllMocks();
     userRepoMock.createQueryBuilder.mockReturnValue(queryBuilderMock);
@@ -75,6 +96,10 @@ describe('UsersService', () => {
         {
           provide: TokenService,
           useValue: tokenServiceMock,
+        },
+        {
+          provide: ProfilesService,
+          useValue: profilesServiceMock,
         },
       ],
     }).compile();
@@ -304,6 +329,39 @@ describe('UsersService', () => {
     });
   });
 
+  describe('findOneWithProfile', () => {
+    it('deberia devolver el usuario junto con su perfil si existe', async () => {
+      const profile = makeProfile({ isPublic: false, bio: 'Bio privada' });
+      const user = makeSafeUser({ profile });
+      userRepoMock.findOne.mockResolvedValue(user);
+
+      const result = await service.findOneWithProfile(user.id);
+
+      expect(userRepoMock.findOne).toHaveBeenCalledWith({
+        where: { id: user.id },
+        relations: { profile: true },
+      });
+      expect(result).toEqual({ ...user, profile });
+    });
+
+    it('deberia devolver el usuario con perfil vacio si todavia no tiene uno creado', async () => {
+      const user = makeSafeUser({ status: UserStatus.PENDING, profile: null });
+      userRepoMock.findOne.mockResolvedValue(user);
+
+      const result = await service.findOneWithProfile(user.id);
+
+      expect(result.profile).toBeNull();
+    });
+
+    it('deberia fallar si el usuario no existe', async () => {
+      userRepoMock.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.findOneWithProfile('id-inexistente'),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
   describe('findCredentials', () => {
     it('deberia buscar las credenciales incluyendo la contraseña y normalizando el email', async () => {
       const userEntity = makeUserEntity();
@@ -412,22 +470,28 @@ describe('UsersService', () => {
   });
 
   describe('approve', () => {
-    it('deberia aprobar un usuario pendiente y activar su cuenta', async () => {
+    it('deberia aprobar un usuario pendiente, activar su cuenta y crear un perfil publico si es estudiante', async () => {
       const pendingUser = makeSafeUser({ status: UserStatus.PENDING });
       userRepoMock.findOneBy.mockResolvedValue(pendingUser);
       userRepoMock.save.mockImplementation((u: SafeUser) => Promise.resolve(u));
+      profilesServiceMock.createDefault.mockResolvedValue(undefined);
 
       const result = await service.approve(pendingUser.id);
 
       expect(result.status).toBe(UserStatus.ACTIVE);
       expect(result.roles).toEqual([UserRole.STUDENT]);
       expect(userRepoMock.save).toHaveBeenCalledTimes(1);
+      expect(profilesServiceMock.createDefault).toHaveBeenCalledWith(
+        pendingUser.id,
+        true,
+      );
     });
 
-    it('deberia asignar los roles indicados al aprobar un usuario pendiente', async () => {
+    it('deberia asignar los roles indicados y crear un perfil privado si no es estudiante', async () => {
       const pendingUser = makeSafeUser({ status: UserStatus.PENDING });
       userRepoMock.findOneBy.mockResolvedValue(pendingUser);
       userRepoMock.save.mockImplementation((u: SafeUser) => Promise.resolve(u));
+      profilesServiceMock.createDefault.mockResolvedValue(undefined);
 
       const result = await service.approve(pendingUser.id, {
         roles: [UserRole.PROFESSOR],
@@ -436,6 +500,10 @@ describe('UsersService', () => {
       expect(result.status).toBe(UserStatus.ACTIVE);
       expect(result.roles).toEqual([UserRole.PROFESSOR]);
       expect(userRepoMock.save).toHaveBeenCalledTimes(1);
+      expect(profilesServiceMock.createDefault).toHaveBeenCalledWith(
+        pendingUser.id,
+        false,
+      );
     });
 
     it('deberia rechazar la aprobacion si el usuario ya esta activo', async () => {
@@ -446,6 +514,7 @@ describe('UsersService', () => {
         ConflictException,
       );
       expect(userRepoMock.save).not.toHaveBeenCalled();
+      expect(profilesServiceMock.createDefault).not.toHaveBeenCalled();
     });
 
     it('deberia rechazar la aprobacion si el usuario esta suspendido', async () => {
@@ -456,6 +525,7 @@ describe('UsersService', () => {
         ConflictException,
       );
       expect(userRepoMock.save).not.toHaveBeenCalled();
+      expect(profilesServiceMock.createDefault).not.toHaveBeenCalled();
     });
 
     it('deberia fallar al aprobar si el usuario no existe', async () => {
@@ -465,6 +535,7 @@ describe('UsersService', () => {
         NotFoundException,
       );
       expect(userRepoMock.save).not.toHaveBeenCalled();
+      expect(profilesServiceMock.createDefault).not.toHaveBeenCalled();
     });
   });
 

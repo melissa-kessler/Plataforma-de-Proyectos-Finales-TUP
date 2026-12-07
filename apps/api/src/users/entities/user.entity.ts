@@ -57,7 +57,7 @@ export class User {
   status: UserStatus;
 
   @OneToOne(() => Profile, (profile) => profile.user)
-  profile?: Profile;
+  profile?: Profile | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
@@ -67,5 +67,9 @@ export class User {
 }
 
 export type SafeUser = Omit<User, 'password'>;
+
+export type SafeUserWithProfile = Omit<User, 'password' | 'profile'> & {
+  profile: Profile | null;
+};
 
 export type PublicStudent = Pick<User, 'id' | 'firstName' | 'lastName'>;
