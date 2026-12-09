@@ -81,7 +81,7 @@ export class ReviewsService {
     });
     project.publicationStatus = newStatus;
     project.reviewedAt = new Date();
-    project.reviewComments = dto.comment;
+    project.reviewComments = dto.comment ?? null;
     await this.projectsRepository.save(project);
 
     // 3. Guardar el dictamen en el historial
@@ -90,7 +90,7 @@ export class ReviewsService {
         project: { id: project.id },
         reviewer: { id: reviewer.id },
         decision: dto.decision,
-        comment: dto.comment,
+        comment: dto.comment ?? null,
       }),
     );
 
@@ -124,5 +124,38 @@ export class ReviewsService {
       createdAt: review.createdAt,
     }));
   }
+
+    /** Todo lo que el docente necesita para revisar un proyecto. */
+  async findDetail(projectId: number) {
+    const project = await this.projectsRepository.findOne({
+      where: { id: projectId },
+      relations: {
+        creator: true,
+        publicationStatus: true,
+        category: true,
+        technologies: true,
+      },
+    });
+    if (!project) {
+      throw new NotFoundException('Proyecto no encontrado');
+    }
+
+    return {
+      id: project.id,
+      title: project.title,
+      description: project.description,
+      year: project.year,
+      repositoryUrl: project.repositoryUrl,
+      demoUrl: project.demoUrl,
+      submittedAt: project.submittedAt,
+      status: project.publicationStatus.name,
+      students: [`${project.creator.firstName} ${project.creator.lastName}`],
+      category: project.category?.name ?? null,
+      technologies: project.technologies.map((tech) => tech.name),
+      history: await this.findHistory(projectId),
+    };
+  }
+
+
   
 }

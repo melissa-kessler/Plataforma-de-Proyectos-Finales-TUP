@@ -34,6 +34,14 @@ export class ReviewsController {
   ) {
     return this.reviewsService.decide(projectId, dto, user);
   }
+
+  /** GET /api/reviews/:projectId: detalle del proyecto para revisar */
+  @Get(':projectId')
+  @Can(ReviewPolicy, 'viewQueue')
+  findDetail(@Param('projectId', ParseIntPipe) projectId: number) {
+    return this.reviewsService.findDetail(projectId);
+  }
+
 }
 
 

@@ -27,8 +27,8 @@ export class Review {
   @Column({ type: 'varchar', length: 20 })
   decision: ReviewDecision;
 
-  @Column({ type: 'text' })
-  comment: string;
+  @Column({ type: 'text', nullable: true })
+  comment: string | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

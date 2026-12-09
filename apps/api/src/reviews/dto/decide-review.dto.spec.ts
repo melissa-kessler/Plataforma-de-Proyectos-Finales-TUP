@@ -28,8 +28,13 @@ describe('DecideReviewDto', () => {
     expect(errors).toEqual(['decision']);
   });
 
-  it('deberia exigir el comentario', async () => {
+  it('deberia permitir aprobar sin comentario', async () => {
     const errors = await errorsFor({ decision: ReviewDecision.APPROVED });
+    expect(errors).toEqual([]);
+  });
+
+  it('deberia exigir el comentario para observar', async () => {
+    const errors = await errorsFor({ decision: ReviewDecision.OBSERVED });
     expect(errors).toEqual(['comment']);
   });
 
