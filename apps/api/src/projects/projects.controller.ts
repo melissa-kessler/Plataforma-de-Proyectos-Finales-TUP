@@ -6,6 +6,7 @@ import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { SearchProjectDto } from './dto/search-project.dto';
+import { PublicProjectCard } from './types/public-project-card.type';
 
 @Controller('projects')
 export class ProjectsController {
@@ -16,6 +17,15 @@ export class ProjectsController {
   @ApiOperation({ summary: 'Public catalog: approved projects with public visibility' })
   findPublicApproved(@Query() query: SearchProjectDto) {
     return this.projectsService.findPublicApproved(query);
+  }
+
+  @Public()
+  @Get('catalog/latest')
+  @ApiOperation({
+    summary: 'Get the latest approved public projects (for the home page)',
+  })
+  findLatestPublic(): Promise<PublicProjectCard[]> {
+    return this.projectsService.findLatestPublicApproved(3);
   }
 
   @Public()

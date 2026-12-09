@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import {
   BriefcaseIcon,
@@ -17,6 +18,7 @@ import {
   type ProjectSummary,
 } from "@/components";
 import { ROUTES } from "@/constants";
+import { getLatestPublicProjects } from "@/lib/api/projects";
 
 export const metadata: Metadata = {
   title: "Proyectos Finales TUP UTN.BA",
@@ -48,33 +50,63 @@ const STEPS = [
   },
 ];
 
-/** TODO(backend): reemplazar por los últimos proyectos aprobados y públicos (RF-013). */
-const RECENT_PROJECTS: ProjectSummary[] = [
-  {
-    id: "1",
-    title: "Sistema de gestión de turnos",
-    summary: "Reserva y administración de turnos para centros de atención, con recordatorios automáticos.",
-    techs: ["React", "Node.js", "PostgreSQL"],
-    author: "Nombre Apellido y otros",
-    href: ROUTES.project("1"),
-  },
-  {
-    id: "2",
-    title: "Tablero de monitoreo energético",
-    summary: "Visualización del consumo de sensores IoT con alertas por umbral.",
-    techs: ["Python", "PostgreSQL"],
-    author: "Nombre Apellido",
-    href: ROUTES.project("2"),
-  },
-  {
-    id: "3",
-    title: "Catálogo de emprendimientos locales",
-    summary: "Directorio colaborativo para dar visibilidad a emprendedores del barrio.",
-    techs: ["React", "Node.js"],
-    author: "Nombre Apellido y otros",
-    href: ROUTES.project("3"),
-  },
-];
+/* ───────────── Sección dinámica de últimos proyectos ───────────── */
+
+async function LatestProjectsList() {
+  let projects: ProjectSummary[] = [];
+  let hasError = false;
+
+  try {
+    projects = await getLatestPublicProjects();
+  } catch {
+    hasError = true;
+  }
+
+  if (hasError) {
+    return (
+      <div className="mt-10 rounded-2xl border border-line-soft bg-white p-10 text-center">
+        <p className="text-base font-semibold">
+          No pudimos cargar los proyectos recientes en este momento
+        </p>
+        <p className="mt-1 text-sm text-ink-muted">
+          Podés explorar el catálogo completo desde el botón superior.
+        </p>
+      </div>
+    );
+  }
+
+  if (projects.length === 0) {
+    return (
+      <div className="mt-10 rounded-2xl border border-line-soft bg-white p-10 text-center">
+        <p className="text-base font-semibold">Aún no hay proyectos publicados</p>
+        <p className="mt-1 text-sm text-ink-muted">
+          Cuando el equipo docente apruebe los primeros trabajos finales, aparecerán acá.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <ProjectGrid columns={3} className="mt-10">
+      {projects.map((p) => (
+        <ProjectCard key={p.id} project={p} variant="featured" />
+      ))}
+    </ProjectGrid>
+  );
+}
+
+function LatestProjectsSkeleton() {
+  return (
+    <div className="mt-10 grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
+      {[1, 2, 3].map((n) => (
+        <div
+          key={n}
+          className="h-80 animate-pulse rounded-2xl border border-line-soft bg-brand-wash/60"
+        />
+      ))}
+    </div>
+  );
+}
 
 /* ───────────── Página ───────────── */
 
@@ -83,7 +115,10 @@ export default function HomePage() {
     <>
       <Hero
         size="lg"
-        breadcrumb={[{ label: "Inicio", href:'https://sceu.frba.utn.edu.ar/' }, { label: "Proyectos Finales" }]}
+        breadcrumb={[
+          { label: "Inicio", href: "https://sceu.frba.utn.edu.ar/" },
+          { label: "Proyectos Finales" },
+        ]}
         badges={
           <Chip variant="onHero" size="lg" className="px-4 py-2 text-base">
             Portafolio institucional
@@ -93,7 +128,12 @@ export default function HomePage() {
         description="Los trabajos finales de la Tecnicatura Universitaria en Programación, validados por docentes y abiertos a todos."
         actions={
           <>
-            <Button href={ROUTES.projects} variant="white" size="lg" rightIcon={<span aria-hidden="true">↗</span>}>
+            <Button
+              href={ROUTES.projects}
+              variant="white"
+              size="lg"
+              rightIcon={<span aria-hidden="true">↗</span>}
+            >
               Explorar proyectos
             </Button>
             <Button href={ROUTES.login} variant="ghost" size="lg">
@@ -111,7 +151,9 @@ export default function HomePage() {
               <IconBadge>{f.icon}</IconBadge>
               <div>
                 <h3 className="text-xl font-semibold">{f.title}</h3>
-                <p className="mt-1 text-base leading-normal text-ink-muted">{f.text}</p>
+                <p className="mt-1 text-base leading-normal text-ink-muted">
+                  {f.text}
+                </p>
               </div>
             </div>
           ))}
@@ -125,29 +167,36 @@ export default function HomePage() {
             eyebrow="PROYECTOS APROBADOS"
             title="Últimos trabajos publicados"
             action={
-              <Button href={ROUTES.projects} variant="outline" rightIcon={<span aria-hidden="true">↗</span>}>
+              <Button
+                href={ROUTES.projects}
+                variant="outline"
+                rightIcon={<span aria-hidden="true">↗</span>}
+              >
                 Ver todos los proyectos
               </Button>
             }
           />
-          <ProjectGrid columns={3} className="mt-10">
-            {RECENT_PROJECTS.map((p) => (
-              <ProjectCard key={p.id} project={p} variant="featured" />
-            ))}
-          </ProjectGrid>
+          <Suspense fallback={<LatestProjectsSkeleton />}>
+            <LatestProjectsList />
+          </Suspense>
         </Container>
       </section>
 
       {/* Cómo funciona */}
       <section className="bg-brand-wash">
         <Container className="py-18">
-          <SectionHeading eyebrow="CÓMO FUNCIONA" title="Del repositorio al portafolio público" />
+          <SectionHeading
+            eyebrow="CÓMO FUNCIONA"
+            title="Del repositorio al portafolio público"
+          />
           <div className="mt-10 grid grid-cols-1 gap-7 md:grid-cols-3">
             {STEPS.map((s, i) => (
               <Card key={s.title} className="p-8">
                 <NumberBadge n={i + 1} size="lg" />
                 <h3 className="mt-5 text-[22px] font-bold">{s.title}</h3>
-                <p className="mt-2 text-base leading-[1.55] text-ink-muted">{s.text}</p>
+                <p className="mt-2 text-base leading-[1.55] text-ink-muted">
+                  {s.text}
+                </p>
               </Card>
             ))}
           </div>
@@ -158,20 +207,24 @@ export default function HomePage() {
       <section>
         <Container className="grid grid-cols-1 gap-7 pt-18 pb-20 md:grid-cols-2">
           <div className="rounded-panel bg-hero p-11 text-white">
-            <h2 className="text-[28px] font-bold tracking-[-0.4px]">Para estudiantes</h2>
+            <h2 className="text-[28px] font-bold tracking-[-0.4px]">
+              Para estudiantes
+            </h2>
             <p className="mt-3 mb-7 text-lg leading-[1.55] text-white/90">
-              Cargá tu trabajo final con su descripción, tecnologías, imágenes y enlaces a GitHub. Un docente lo revisa
-              antes de que se publique.
+              Cargá tu trabajo final con su descripción, tecnologías, imágenes y
+              enlaces a GitHub. Un docente lo revisa antes de que se publique.
             </p>
             <Button href={ROUTES.login} variant="white">
               Ingresar o registrarme
             </Button>
           </div>
           <div className="rounded-panel border border-line bg-brand-wash p-11">
-            <h2 className="text-[28px] font-bold tracking-[-0.4px]">Para docentes</h2>
+            <h2 className="text-[28px] font-bold tracking-[-0.4px]">
+              Para docentes
+            </h2>
             <p className="mt-3 mb-7 text-lg leading-[1.55] text-ink-muted">
-              Revisá los proyectos que te asignaron, verificá autoría y autorización de código, y aprobá, observá o
-              rechazá cada uno.
+              Revisá los proyectos que te asignaron, verificá autoría y
+              autorización de código, y aprobá, observá o rechazá cada uno.
             </p>
             <Button href={ROUTES.teacherPanel}>Ir al panel docente</Button>
           </div>

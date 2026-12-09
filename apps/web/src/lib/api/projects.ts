@@ -6,6 +6,8 @@ const API_BASE_URL = `${
   'http://localhost:3001'
 }/api`;
 
+const SUMMARY_MAX_LENGTH = 160;
+
 export interface PublicProjectCard {
   id: number;
   title: string;
@@ -50,13 +52,24 @@ export interface CatalogQueryParams {
   limit?: number;
 }
 
+function truncateAtWord(text: string, maxLength = SUMMARY_MAX_LENGTH): string {
+  const clean = text.trim();
+  if (clean.length <= maxLength) return clean;
+
+  const sliced = clean.slice(0, maxLength);
+  const lastSpace = sliced.lastIndexOf(' ');
+  const cut = lastSpace > 0 ? sliced.slice(0, lastSpace) : sliced;
+
+  return `${cut.replace(/[.,;:!?-]+$/, '')}...`;
+}
+
 export function mapPublicCardToProjectSummary(
   item: PublicProjectCard,
 ): ProjectSummary {
   return {
     id: item.id,
     title: item.title,
-    summary: item.description,
+    summary: truncateAtWord(item.description),
     techs: item.technologies.map((t) => t.name),
     author: 'Autor',
     year: item.year,
@@ -108,15 +121,12 @@ export async function getPublicCatalog(
   if (params.search?.trim()) {
     query.set('search', params.search.trim());
   }
-
   if (params.years && params.years.length > 0) {
     query.set('years', params.years.join(','));
   }
-
   if (params.categoryIds && params.categoryIds.length > 0) {
     query.set('categoryIds', params.categoryIds.join(','));
   }
-
   if (params.technologyIds && params.technologyIds.length > 0) {
     query.set('technologyIds', params.technologyIds.join(','));
   }
@@ -136,4 +146,19 @@ export async function getPublicCatalog(
     data: payload.data.map(mapPublicCardToProjectSummary),
     meta: payload.meta,
   };
+}
+
+export async function getLatestPublicProjects(): Promise<ProjectSummary[]> {
+  const res = await fetch(`${API_BASE_URL}/projects/catalog/latest`, {
+    cache: 'no-store',
+  });
+
+  if (!res.ok) {
+    throw new Error(
+      `Error al obtener los últimos proyectos (${res.status})`,
+    );
+  }
+
+  const payload: PublicProjectCard[] = await res.json();
+  return payload.map(mapPublicCardToProjectSummary);
 }

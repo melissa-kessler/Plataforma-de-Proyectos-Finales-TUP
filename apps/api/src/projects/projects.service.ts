@@ -110,6 +110,26 @@ export class ProjectsService {
     };
   }
 
+  async findLatestPublicApproved(limit = 3): Promise<PublicProjectCard[]> {
+    const projects = await this.projectsRepository
+      .createQueryBuilder('project')
+      .innerJoinAndSelect('project.publicationStatus', 'status')
+      .leftJoinAndSelect('project.category', 'category')
+      .leftJoinAndSelect('project.technologies', 'technologies')
+      .leftJoinAndSelect('project.creator', 'creator')
+      .leftJoinAndSelect('project.multimedia', 'multimedia')
+      .where('status.name = :approved', {
+        approved: PublicationStatusName.APPROVED,
+      })
+      .andWhere('project.isPublic = true')
+      .orderBy('project.createdAt', 'DESC')
+      .addOrderBy('project.id', 'DESC')
+      .take(limit)
+      .getMany();
+
+    return projects.map((project) => this.toPublicCard(project));
+  }
+
   async findPublicYears(): Promise<number[]> {
     const rows = await this.projectsRepository
       .createQueryBuilder('project')

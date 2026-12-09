@@ -56,7 +56,7 @@ export function ProjectCard({ project, variant = "catalog", className }: Project
       <div className={cn("flex flex-1 flex-col", featured ? "gap-3 p-6" : "gap-2.5 p-5")}>
         <TechChips techs={techs} className={featured ? "gap-2" : "gap-1.5"} />
         <h3 className={cn("leading-tight font-bold", featured ? "text-[22px]" : "text-[19px]")}>{title}</h3>
-        <p className={cn("leading-normal text-ink-muted", featured ? "text-base" : "text-[15px]")}>{summary}</p>
+        <p className={cn("line-clamp-3 leading-normal text-ink-muted", featured ? "text-base" : "text-[15px]")}>{summary}</p>
         <div className="mt-auto flex justify-between gap-2 border-t border-line-soft pt-3 text-sm text-ink-muted">
           <span>{author}</span>
           <span className="font-semibold whitespace-nowrap text-brand">
