@@ -9,6 +9,8 @@ body:
 
     \    \"avatarUrl\": null,\r
 
+    \    \"position\": \"Desarrollador Fullstack\",\r
+
     \    \"publicEmail\": \"contact@example.utn.com\",\r
 
     \    \"bio\": \"Estudiante de programación en UTN\",\r
