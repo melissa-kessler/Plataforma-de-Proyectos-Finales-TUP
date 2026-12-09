@@ -36,6 +36,12 @@ export class UpdateProfileDto {
 
   @Transform(emptyToNull)
   @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  position?: string | null;
+
+  @Transform(emptyToNull)
+  @IsOptional()
   @IsEmail()
   @MaxLength(254)
   publicEmail?: string | null;

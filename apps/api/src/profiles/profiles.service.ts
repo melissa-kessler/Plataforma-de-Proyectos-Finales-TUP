@@ -13,6 +13,7 @@ export interface PublicProfile {
   lastName: string;
   roles: UserRole[];
   avatarUrl: string | null;
+  position: string | null;
   publicEmail: string | null;
   bio: string | null;
   githubUrl: string | null;
@@ -73,6 +74,10 @@ export class ProfilesService {
       profile.avatarUrl = updateProfileDto.avatarUrl;
     }
 
+    if (updateProfileDto.position !== undefined) {
+      profile.position = updateProfileDto.position;
+    }
+
     if (updateProfileDto.publicEmail !== undefined) {
       profile.publicEmail =
         updateProfileDto.publicEmail !== null
@@ -116,7 +121,7 @@ export class ProfilesService {
 
     if (search) {
       qb.andWhere(
-        `(user.firstName ILIKE :search OR user.lastName ILIKE :search OR (user.firstName || ' ' || user.lastName) ILIKE :search)`,
+        `(user.firstName ILIKE :search OR user.lastName ILIKE :search OR (user.firstName || ' ' || user.lastName) ILIKE :search OR profile.position ILIKE :search)`,
         { search: `%${search}%` },
       );
     }
@@ -160,6 +165,7 @@ export class ProfilesService {
       lastName: profile.user.lastName,
       roles: profile.user.roles,
       avatarUrl: profile.avatarUrl,
+      position: profile.position,
       publicEmail: profile.publicEmail,
       bio: profile.bio,
       githubUrl: profile.githubUrl,

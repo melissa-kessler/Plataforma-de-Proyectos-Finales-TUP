@@ -26,6 +26,7 @@ const makeProfile = (overrides: Partial<Profile> = {}): Profile => {
     userId: user.id,
     isPublic: true,
     avatarUrl: null,
+    position: null,
     publicEmail: null,
     bio: null,
     githubUrl: null,
@@ -139,6 +140,7 @@ describe('ProfilesService', () => {
         lastName: profile.user.lastName,
         roles: profile.user.roles,
         avatarUrl: null,
+        position: null,
         publicEmail: 'contacto@utn.edu.ar',
         bio: 'Bio privada',
         githubUrl: null,
@@ -176,6 +178,7 @@ describe('ProfilesService', () => {
         isPublic: false,
         avatarUrl: 'https://example.com/avatar.png',
         bio: 'Estudiante de programacion',
+        position: 'Desarrollador Fullstack',
         publicEmail: '  Contacto@UTN.edu.ar  ',
         githubUrl: 'https://github.com/alumno',
         websiteUrl: 'https://alumno.dev',
@@ -189,6 +192,7 @@ describe('ProfilesService', () => {
           isPublic: false,
           avatarUrl: 'https://example.com/avatar.png',
           bio: 'Estudiante de programacion',
+          position: 'Desarrollador Fullstack',
           publicEmail: 'contacto@utn.edu.ar',
           githubUrl: 'https://github.com/alumno',
           linkedinUrl: 'https://linkedin.com/in/alumno',
@@ -196,6 +200,9 @@ describe('ProfilesService', () => {
         }),
       );
       expect(result.isPublic).toBe(false);
+      expect(result.avatarUrl).toBe('https://example.com/avatar.png');
+      expect(result.bio).toBe('Estudiante de programacion');
+      expect(result.position).toBe('Desarrollador Fullstack');
       expect(result.publicEmail).toBe('contacto@utn.edu.ar');
       expect(result.linkedinUrl).toBe('https://linkedin.com/in/alumno');
     });
@@ -203,6 +210,7 @@ describe('ProfilesService', () => {
     it('deberia limpiar los campos opcionales enviados en null sin modificar los omitidos', async () => {
       const existing = makeProfile({
         bio: 'Bio anterior',
+        position: 'Desarrollador Fullstack',
         publicEmail: 'contacto@utn.edu.ar',
         githubUrl: 'https://github.com/alumno',
         websiteUrl: 'https://alumno.dev',
@@ -215,6 +223,7 @@ describe('ProfilesService', () => {
 
       const result = await service.updateMine(existing.userId, {
         bio: null,
+        position: null,
         publicEmail: null,
         githubUrl: null,
       });
@@ -222,12 +231,14 @@ describe('ProfilesService', () => {
       expect(profileRepoMock.save).toHaveBeenCalledWith(
         expect.objectContaining({
           bio: null,
+          position: null,
           publicEmail: null,
           githubUrl: null,
           websiteUrl: 'https://alumno.dev',
         }),
       );
       expect(result.bio).toBeNull();
+      expect(result.position).toBeNull();
       expect(result.publicEmail).toBeNull();
       expect(result.githubUrl).toBeNull();
       expect(result.websiteUrl).toBe('https://alumno.dev');
@@ -309,6 +320,7 @@ describe('ProfilesService', () => {
           lastName: profile.user.lastName,
           roles: profile.user.roles,
           avatarUrl: null,
+          position: null,
           publicEmail: null,
           bio: 'Bio publica',
           githubUrl: null,
@@ -340,7 +352,7 @@ describe('ProfilesService', () => {
       expect(queryBuilderMock.andWhere).toHaveBeenCalledTimes(2);
       expect(queryBuilderMock.andWhere).toHaveBeenNthCalledWith(
         2,
-        `(user.firstName ILIKE :search OR user.lastName ILIKE :search OR (user.firstName || ' ' || user.lastName) ILIKE :search)`,
+        `(user.firstName ILIKE :search OR user.lastName ILIKE :search OR (user.firstName || ' ' || user.lastName) ILIKE :search OR profile.position ILIKE :search)`,
         { search: '%Alumno Prueba%' },
       );
     });
@@ -376,6 +388,7 @@ describe('ProfilesService', () => {
         lastName: profile.user.lastName,
         roles: profile.user.roles,
         avatarUrl: null,
+        position: null,
         publicEmail: null,
         bio: 'Bio publica',
         githubUrl: null,

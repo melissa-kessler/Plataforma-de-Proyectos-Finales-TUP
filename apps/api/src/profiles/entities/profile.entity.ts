@@ -30,6 +30,14 @@ export class Profile {
   avatarUrl: string | null;
 
   @Column({
+    name: 'position',
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+  })
+  position: string | null;
+
+  @Column({
     name: 'public_email',
     type: 'varchar',
     length: 255,
