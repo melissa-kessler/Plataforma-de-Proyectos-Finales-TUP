@@ -9,10 +9,9 @@ import type {
 import type { ProjectSummary } from '@/components/features/projects/types';
 import { AppLink } from '@/components/ui/AppLink';
 import { Button } from '@/components/ui/Button';
-import { Checkbox } from '@/components/ui/forms/Choice';
 import { SearchInput } from '@/components/ui/forms/SearchInput';
 import {
-  FilterGroup,
+  FilterMultiSelect,
   FilterPanel,
 } from '@/components/ui/navigation/FilterPanel';
 import { Pagination } from '@/components/ui/navigation/Pagination';
@@ -180,7 +179,7 @@ export function CatalogView({
             )}
           </div>
 
-          {/* Sidebar de filtros */}
+          {/* Sidebar de filtros con dropdowns multi-selección */}
           {showSidebar && (
             <div
               className={`lg:col-span-3 ${
@@ -191,75 +190,75 @@ export function CatalogView({
                 onClear={hasAnyFilterOrSearch ? handleClearAll : undefined}
               >
                 {filterOptions.years.length > 0 && (
-                  <FilterGroup legend="Año">
-                    {filterOptions.years.map((year) => (
-                      <Checkbox
-                        key={year}
-                        label={year}
-                        checked={activeFilters.years.includes(year)}
-                        onChange={() =>
-                          navigateWithFilters(
-                            {
-                              ...activeFilters,
-                              search: searchText,
-                              years: toggleNumber(activeFilters.years, year),
-                            },
-                            1,
-                          )
-                        }
-                      />
-                    ))}
-                  </FilterGroup>
+                  <FilterMultiSelect
+                    label="Año"
+                    placeholder="Todos los años"
+                    options={filterOptions.years.map((year) => ({
+                      value: year,
+                      label: String(year),
+                    }))}
+                    selectedValues={activeFilters.years}
+                    onToggle={(year) =>
+                      navigateWithFilters(
+                        {
+                          ...activeFilters,
+                          search: searchText,
+                          years: toggleNumber(activeFilters.years, year),
+                        },
+                        1,
+                      )
+                    }
+                  />
                 )}
 
                 {filterOptions.technologies.length > 0 && (
-                  <FilterGroup legend="Tecnología">
-                    {filterOptions.technologies.map((tech) => (
-                      <Checkbox
-                        key={tech.id}
-                        label={tech.name}
-                        checked={activeFilters.technologyIds.includes(tech.id)}
-                        onChange={() =>
-                          navigateWithFilters(
-                            {
-                              ...activeFilters,
-                              search: searchText,
-                              technologyIds: toggleNumber(
-                                activeFilters.technologyIds,
-                                tech.id,
-                              ),
-                            },
-                            1,
-                          )
-                        }
-                      />
-                    ))}
-                  </FilterGroup>
+                  <FilterMultiSelect
+                    label="Tecnología"
+                    placeholder="Todas las tecnologías"
+                    options={filterOptions.technologies.map((tech) => ({
+                      value: tech.id,
+                      label: tech.name,
+                    }))}
+                    selectedValues={activeFilters.technologyIds}
+                    onToggle={(techId) =>
+                      navigateWithFilters(
+                        {
+                          ...activeFilters,
+                          search: searchText,
+                          technologyIds: toggleNumber(
+                            activeFilters.technologyIds,
+                            techId,
+                          ),
+                        },
+                        1,
+                      )
+                    }
+                  />
                 )}
 
                 {filterOptions.categories.length > 0 && (
-                  <FilterGroup legend="Categoría">
-                    {filterOptions.categories.map((cat) => (
-                      <Checkbox
-                        key={cat.id}
-                        label={cat.name}
-                        checked={activeFilters.categoryIds.includes(cat.id)}
-                        onChange={() =>
-                          navigateWithFilters(
-                            {
-                              ...activeFilters,
-                              search: searchText,
-                              categoryIds: toggleNumber(
-                                activeFilters.categoryIds,
-                                cat.id,
-                              ),
-                            },
-                            1,
-                          )
-                        }
-                      />
-                    ))}
-                  </FilterGroup>
+                  <FilterMultiSelect
+                    label="Categoría"
+                    placeholder="Todas las categorías"
+                    options={filterOptions.categories.map((cat) => ({
+                      value: cat.id,
+                      label: cat.name,
+                    }))}
+                    selectedValues={activeFilters.categoryIds}
+                    onToggle={(catId) =>
+                      navigateWithFilters(
+                        {
+                          ...activeFilters,
+                          search: searchText,
+                          categoryIds: toggleNumber(
+                            activeFilters.categoryIds,
+                            catId,
+                          ),
+                        },
+                        1,
+                      )
+                    }
+                  />
                 )}
               </FilterPanel>
             </div>
