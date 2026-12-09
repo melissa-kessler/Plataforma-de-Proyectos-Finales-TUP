@@ -2,97 +2,94 @@ import { Suspense } from 'react';
 import {
   getPublicCatalog,
   getPublicCatalogFilterOptions,
+  type CatalogFilterOptions,
+  type PaginatedResult,
 } from '@/lib/api/projects';
+import type { ProjectSummary } from '@/components/features/projects/types';
 import { CatalogView } from './CatalogView';
 
-interface ProjectsPageProps {
+interface ProyectosPageProps {
   searchParams: Promise<{
     search?: string;
-    year?: string;
-    categoryId?: string;
+    years?: string;
+    categoryIds?: string;
     technologyIds?: string;
     page?: string;
   }>;
 }
 
-async function CatalogContent({ searchParams }: ProjectsPageProps) {
+function parseNumberList(raw?: string): number[] {
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map(Number)
+    .filter((n) => !Number.isNaN(n) && n > 0);
+}
+
+const EMPTY_CATALOG: PaginatedResult<ProjectSummary> = {
+  data: [],
+  meta: {
+    total: 0,
+    page: 1,
+    limit: 9,
+    totalPages: 0,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  },
+};
+
+const EMPTY_FILTERS: CatalogFilterOptions = {
+  years: [],
+  categories: [],
+  technologies: [],
+};
+
+async function CatalogContent({ searchParams }: ProyectosPageProps) {
   const params = await searchParams;
 
   const search = params.search ?? '';
-  const parsedYear = params.year ? Number(params.year) : undefined;
-  const year =
-    parsedYear && !Number.isNaN(parsedYear) ? parsedYear : undefined;
-
-  const parsedCategoryId = params.categoryId
-    ? Number(params.categoryId)
-    : undefined;
-  const categoryId =
-    parsedCategoryId && !Number.isNaN(parsedCategoryId)
-      ? parsedCategoryId
-      : undefined;
-
-  const technologyIds = params.technologyIds
-    ? params.technologyIds
-        .split(',')
-        .map(Number)
-        .filter((n) => !Number.isNaN(n) && n > 0)
-    : [];
-
+  const years = parseNumberList(params.years);
+  const categoryIds = parseNumberList(params.categoryIds);
+  const technologyIds = parseNumberList(params.technologyIds);
   const page = Math.max(1, Number(params.page) || 1);
 
+  let catalog = EMPTY_CATALOG;
+  let filterOptions = EMPTY_FILTERS;
+  let errorMessage: string | undefined;
+
   try {
-    const [catalog, filterOptions] = await Promise.all([
+    [catalog, filterOptions] = await Promise.all([
       getPublicCatalog({
         search,
-        year,
-        categoryId,
+        years,
+        categoryIds,
         technologyIds,
         page,
         limit: 9,
       }),
       getPublicCatalogFilterOptions(),
     ]);
-
-    return (
-      <CatalogView
-        catalog={catalog}
-        filterOptions={filterOptions}
-        activeFilters={{
-          search,
-          year,
-          categoryId,
-          technologyIds,
-        }}
-      />
-    );
   } catch {
-    return (
-      <CatalogView
-        catalog={{
-          data: [],
-          meta: {
-            total: 0,
-            page: 1,
-            limit: 9,
-            totalPages: 0,
-            hasNextPage: false,
-            hasPreviousPage: false,
-          },
-        }}
-        filterOptions={{ years: [], categories: [], technologies: [] }}
-        activeFilters={{
-          search,
-          year,
-          categoryId,
-          technologyIds,
-        }}
-        errorMessage="No pudimos cargar los proyectos en este momento. Intentá nuevamente en unos instantes."
-      />
-    );
+    errorMessage =
+      'No pudimos cargar los proyectos en este momento. Intentá nuevamente en unos instantes.';
   }
+
+  return (
+    <CatalogView
+      catalog={catalog}
+      filterOptions={filterOptions}
+      activeFilters={{
+        search,
+        years,
+        categoryIds,
+        technologyIds,
+      }}
+      errorMessage={errorMessage}
+    />
+  );
 }
 
-export default function ProjectsPage({ searchParams }: ProjectsPageProps) {
+export default function ProyectosPage({ searchParams }: ProyectosPageProps) {
   return (
     <Suspense
       fallback={

@@ -33,7 +33,7 @@ export class ProjectsService {
   async findPublicApproved(
     query: SearchProjectDto,
   ): Promise<PaginatedResult<PublicProjectCard>> {
-    const { search, technologyIds, categoryId, year, skip, take } = query;
+    const { search, technologyIds, categoryIds, years, skip, take } = query;
 
     const qb = this.projectsRepository
       .createQueryBuilder('project')
@@ -44,11 +44,10 @@ export class ProjectsService {
       })
       .andWhere('project.isPublic = true');
 
-    if (year) {
-      qb.andWhere('project.year = :year', { year });
+    if (years?.length) {
+      qb.andWhere('project.year IN (:...years)', { years });
     }
 
-    // Al menos una de las tecnologías marcadas (OR)
     if (technologyIds?.length) {
       qb.andWhere(
         `project.id IN (
@@ -59,8 +58,8 @@ export class ProjectsService {
       );
     }
 
-    if (categoryId) {
-      qb.andWhere('project.category = :categoryId', { categoryId });
+    if (categoryIds?.length) {
+      qb.andWhere('project.category IN (:...categoryIds)', { categoryIds });
     }
 
     // Cada palabra tiene que aparecer en el título o en la descripción

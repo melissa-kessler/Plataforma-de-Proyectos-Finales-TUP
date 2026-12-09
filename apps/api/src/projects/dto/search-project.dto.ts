@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -11,6 +11,9 @@ import {
   Min,
 } from 'class-validator';
 import { PaginationDto } from '../../common/dto/pagination.dto';
+
+const toNumberArray = ({ value }: { value: unknown }) =>
+  (Array.isArray(value) ? value : String(value).split(',')).map(Number);
 
 export class SearchProjectDto extends PaginationDto {
   @ApiPropertyOptional({ description: 'Words to look for in title or description' })
@@ -25,27 +28,36 @@ export class SearchProjectDto extends PaginationDto {
     description: 'Technology ids, comma-separated or repeated. At least one must match.',
   })
   @IsOptional()
-  @Transform(({ value }) =>
-    (Array.isArray(value) ? value : String(value).split(',')).map(Number),
-  )
+  @Transform(toNumberArray)
   @IsArray()
   @ArrayMaxSize(20)
   @IsInt({ each: true })
   @Min(1, { each: true })
   technologyIds?: number[];
 
-  @ApiPropertyOptional({ description: 'Category id' })
+  @ApiPropertyOptional({
+    type: [Number],
+    description: 'Category ids, comma-separated or repeated. At least one must match.',
+  })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  categoryId?: number;
+  @Transform(toNumberArray)
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  categoryIds?: number[];
 
-  @ApiPropertyOptional({ example: 2026 })
+  @ApiPropertyOptional({
+    type: [Number],
+    example: [2025, 2026],
+    description: 'Years, comma-separated or repeated. At least one must match.',
+  })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1900)
-  @Max(2100)
-  year?: number;
+  @Transform(toNumberArray)
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsInt({ each: true })
+  @Min(1900, { each: true })
+  @Max(2100, { each: true })
+  years?: number[];
 }

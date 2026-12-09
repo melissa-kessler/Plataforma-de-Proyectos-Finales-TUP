@@ -20,8 +20,8 @@ import { ProjectCard } from '@/components/features/projects/ProjectCard';
 
 interface ActiveFilters {
   search: string;
-  year?: number;
-  categoryId?: number;
+  years: number[];
+  categoryIds: number[];
   technologyIds: number[];
 }
 
@@ -30,6 +30,12 @@ interface CatalogViewProps {
   filterOptions: CatalogFilterOptions;
   activeFilters: ActiveFilters;
   errorMessage?: string;
+}
+
+function toggleNumber(list: number[], value: number): number[] {
+  return list.includes(value)
+    ? list.filter((item) => item !== value)
+    : [...list, value];
 }
 
 export function CatalogView({
@@ -51,11 +57,11 @@ export function CatalogView({
     if (next.search.trim()) {
       params.set('search', next.search.trim());
     }
-    if (next.year) {
-      params.set('year', String(next.year));
+    if (next.years.length > 0) {
+      params.set('years', next.years.join(','));
     }
-    if (next.categoryId) {
-      params.set('categoryId', String(next.categoryId));
+    if (next.categoryIds.length > 0) {
+      params.set('categoryIds', next.categoryIds.join(','));
     }
     if (next.technologyIds.length > 0) {
       params.set('technologyIds', next.technologyIds.join(','));
@@ -75,18 +81,6 @@ export function CatalogView({
     navigateWithFilters({ ...activeFilters, search: searchText }, 1);
   };
 
-  const handleToggleTechnology = (id: number) => {
-    const exists = activeFilters.technologyIds.includes(id);
-    const nextTechIds = exists
-      ? activeFilters.technologyIds.filter((item) => item !== id)
-      : [...activeFilters.technologyIds, id];
-
-    navigateWithFilters(
-      { ...activeFilters, search: searchText, technologyIds: nextTechIds },
-      1,
-    );
-  };
-
   const handleClearAll = () => {
     setSearchText('');
     startTransition(() => {
@@ -95,8 +89,8 @@ export function CatalogView({
   };
 
   const activeFiltersCount =
-    (activeFilters.year ? 1 : 0) +
-    (activeFilters.categoryId ? 1 : 0) +
+    activeFilters.years.length +
+    activeFilters.categoryIds.length +
     activeFilters.technologyIds.length;
 
   const hasAnyFilterOrSearch =
@@ -186,7 +180,7 @@ export function CatalogView({
             )}
           </div>
 
-          {/* Sidebar de filtros (se oculta si el catálogo está completamente vacío) */}
+          {/* Sidebar de filtros */}
           {showSidebar && (
             <div
               className={`lg:col-span-3 ${
@@ -198,26 +192,23 @@ export function CatalogView({
               >
                 {filterOptions.years.length > 0 && (
                   <FilterGroup legend="Año">
-                    {filterOptions.years.map((year) => {
-                      const checked = activeFilters.year === year;
-                      return (
-                        <Checkbox
-                          key={year}
-                          label={year}
-                          checked={checked}
-                          onChange={() =>
-                            navigateWithFilters(
-                              {
-                                ...activeFilters,
-                                search: searchText,
-                                year: checked ? undefined : year,
-                              },
-                              1,
-                            )
-                          }
-                        />
-                      );
-                    })}
+                    {filterOptions.years.map((year) => (
+                      <Checkbox
+                        key={year}
+                        label={year}
+                        checked={activeFilters.years.includes(year)}
+                        onChange={() =>
+                          navigateWithFilters(
+                            {
+                              ...activeFilters,
+                              search: searchText,
+                              years: toggleNumber(activeFilters.years, year),
+                            },
+                            1,
+                          )
+                        }
+                      />
+                    ))}
                   </FilterGroup>
                 )}
 
@@ -228,7 +219,19 @@ export function CatalogView({
                         key={tech.id}
                         label={tech.name}
                         checked={activeFilters.technologyIds.includes(tech.id)}
-                        onChange={() => handleToggleTechnology(tech.id)}
+                        onChange={() =>
+                          navigateWithFilters(
+                            {
+                              ...activeFilters,
+                              search: searchText,
+                              technologyIds: toggleNumber(
+                                activeFilters.technologyIds,
+                                tech.id,
+                              ),
+                            },
+                            1,
+                          )
+                        }
                       />
                     ))}
                   </FilterGroup>
@@ -236,26 +239,26 @@ export function CatalogView({
 
                 {filterOptions.categories.length > 0 && (
                   <FilterGroup legend="Categoría">
-                    {filterOptions.categories.map((cat) => {
-                      const checked = activeFilters.categoryId === cat.id;
-                      return (
-                        <Checkbox
-                          key={cat.id}
-                          label={cat.name}
-                          checked={checked}
-                          onChange={() =>
-                            navigateWithFilters(
-                              {
-                                ...activeFilters,
-                                search: searchText,
-                                categoryId: checked ? undefined : cat.id,
-                              },
-                              1,
-                            )
-                          }
-                        />
-                      );
-                    })}
+                    {filterOptions.categories.map((cat) => (
+                      <Checkbox
+                        key={cat.id}
+                        label={cat.name}
+                        checked={activeFilters.categoryIds.includes(cat.id)}
+                        onChange={() =>
+                          navigateWithFilters(
+                            {
+                              ...activeFilters,
+                              search: searchText,
+                              categoryIds: toggleNumber(
+                                activeFilters.categoryIds,
+                                cat.id,
+                              ),
+                            },
+                            1,
+                          )
+                        }
+                      />
+                    ))}
                   </FilterGroup>
                 )}
               </FilterPanel>

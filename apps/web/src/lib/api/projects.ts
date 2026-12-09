@@ -43,8 +43,8 @@ export interface CatalogFilterOptions {
 
 export interface CatalogQueryParams {
   search?: string;
-  year?: number;
-  categoryId?: number;
+  years?: number[];
+  categoryIds?: number[];
   technologyIds?: number[];
   page?: number;
   limit?: number;
@@ -109,12 +109,12 @@ export async function getPublicCatalog(
     query.set('search', params.search.trim());
   }
 
-  if (params.year) {
-    query.set('year', String(params.year));
+  if (params.years && params.years.length > 0) {
+    query.set('years', params.years.join(','));
   }
 
-  if (params.categoryId) {
-    query.set('categoryId', String(params.categoryId));
+  if (params.categoryIds && params.categoryIds.length > 0) {
+    query.set('categoryIds', params.categoryIds.join(','));
   }
 
   if (params.technologyIds && params.technologyIds.length > 0) {
