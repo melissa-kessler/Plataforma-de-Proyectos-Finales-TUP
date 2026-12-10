@@ -7,7 +7,7 @@ const hasRole = (user: SafeUser | null, role: UserRole): boolean =>
 @Policy()
 export class UserPolicy implements PolicyBefore<SafeUser, Ability<UserPolicy>> {
   before(user: SafeUser | null, ability: Ability<UserPolicy>) {
-    if (ability === 'suspend') {
+    if (ability === 'suspend' || ability === 'updateRoles') {
       return;
     }
 
@@ -28,8 +28,16 @@ export class UserPolicy implements PolicyBefore<SafeUser, Ability<UserPolicy>> {
     return false;
   }
 
+  reject(_user: SafeUser | null) {
+    return false;
+  }
+
   reactivate(_user: SafeUser | null) {
     return false;
+  }
+
+  updateRoles(user: SafeUser | null, targetUserId: string) {
+    return !!user && hasRole(user, UserRole.ADMIN) && user.id !== targetUserId;
   }
 
   suspend(user: SafeUser | null, targetUserId: string) {
