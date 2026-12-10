@@ -3,7 +3,7 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth/dal";
 import { apiFetch, ApiError } from "@/lib/api/server-client";
-import type { ReviewDetail, ReviewHistoryItem, ReviewQueueItem } from "./types";
+import type { ReviewDetail, ReviewHistoryItem, ReviewQueueItem, StudentProjectItem } from "./types";
 
 type ApiStatus = "pending" | "observed" | "approved" | "rejected";
 
@@ -64,4 +64,18 @@ export const getReviewDetail = cache(async (id: string): Promise<ReviewDetail> =
             decision: STATUS_MAP[item.decision],
         })),
     };
+});
+
+/** Proyectos del alumno logueado con su estado y la última observación. */
+export const getMyProjects = cache(async (): Promise<StudentProjectItem[]> => {
+    await requireRole(["student"]);
+
+    const items = await apiFetch<(Omit<StudentProjectItem, "status"> & { status: ApiStatus })[]>(
+        "/api/reviews/mine",
+    );
+
+    return items.map((item) => ({
+        ...item,
+        status: STATUS_MAP[item.status],
+    }));
 });

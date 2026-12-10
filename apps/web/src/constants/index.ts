@@ -136,6 +136,7 @@ export const ROUTES = {
   teacherPanel: "/docente",
   review: (id: string) => `/docente/revision/${id}`,
   adminPanel: "/admin",
+  myProject: (id: string) => `/mis-proyectos/${id}`,
 } as const;
 
 /* ───────────── Navegación por rol ───────────── */

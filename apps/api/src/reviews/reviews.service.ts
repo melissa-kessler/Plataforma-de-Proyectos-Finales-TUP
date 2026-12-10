@@ -1,12 +1,13 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, Not, Repository } from 'typeorm';
 import { Project } from '../projects/entities/project.entity';
 import { PublicationStatus } from '../publication-statuses/entities/publication-status.entity';
 import { PublicationStatusName } from '../publication-statuses/publication-statuses.constants';
 import type { SafeUser } from '../users/entities/user.entity';
 import { DecideReviewDto, ReviewDecision } from './dto/decide-review.dto';
 import { Review } from './entities/review.entity';
+
 
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -44,7 +45,10 @@ export class ReviewsService {
       },
       relations: { creator: true, publicationStatus: true },
       order: { submittedAt: 'ASC' },
-    });
+    }
+  );
+
+    
 
     return projects.map((project) => ({
       id: project.id,
@@ -56,6 +60,29 @@ export class ReviewsService {
         ? Math.floor((Date.now() - project.submittedAt.getTime()) / DAY_MS)
         : 0,
       status: project.publicationStatus.name,
+    }));
+  }
+
+
+  /** Proyectos que el alumno envió a revisión, con su estado y la última observación. */
+  async findMine(student: SafeUser) {
+    const projects = await this.projectsRepository.find({
+      where: {
+        creator: { id: student.id },
+        submittedAt: Not(IsNull()),
+      },
+      relations: { publicationStatus: true },
+      order: { submittedAt: 'DESC' },
+    });
+
+    return projects.map((project) => ({
+      id: project.id,
+      title: project.title,
+      year: project.year,
+      submittedAt: project.submittedAt,
+      status: project.publicationStatus.name,
+      reviewedAt: project.reviewedAt,
+      lastComment: project.reviewComments,
     }));
   }
 
@@ -156,6 +183,17 @@ export class ReviewsService {
     };
   }
 
+    /** Detalle de un proyecto del alumno, con todo el historial. Si no es suyo → 404. */
+  async findMyDetail(projectId: number, student: SafeUser) {
+    const isMine = await this.projectsRepository.existsBy({
+      id: projectId,
+      creator: { id: student.id },
+    });
+    if (!isMine) {
+      throw new NotFoundException('Proyecto no encontrado');
+    }
+    return this.findDetail(projectId);
+  }
 
   
 }

@@ -25,4 +25,10 @@ export class ReviewPolicy
   decide(user: SafeUser | null) {
     return hasRole(user, UserRole.PROFESSOR);
   }
+
+  /** Ver los proyectos propios y sus observaciones (dashboard del alumno). */
+  viewOwn(user: SafeUser | null) {
+    return hasRole(user, UserRole.STUDENT);
+  }
+
 }
