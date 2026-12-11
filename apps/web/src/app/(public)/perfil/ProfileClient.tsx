@@ -143,7 +143,7 @@ export function ProfileClient({
                         )}
 
                         <TextField
-                            label="Titular profesional"
+                            label="Puesto"
                             name="position"
                             placeholder="Ej. Desarrollador Full-Stack · Estudiante TUP"
                             defaultValue={profile.position ?? ""}
