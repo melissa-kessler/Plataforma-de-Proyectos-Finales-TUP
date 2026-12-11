@@ -97,7 +97,7 @@ describe('ProjectsService', () => {
     service = module.get<ProjectsService>(ProjectsService);
   });
 
-  it('should be defined', () => {
+  it('debería estar definido', () => {
     expect(service).toBeDefined();
   });
 
@@ -105,7 +105,7 @@ describe('ProjectsService', () => {
     const query = (extra: Record<string, unknown> = {}) =>
       ({ skip: 0, take: 10, ...extra }) as any;
 
-    it('should filter only public and approved projects', async () => {
+    it('debería filtrar solo proyectos públicos y aprobados', async () => {
       await service.findPublicApproved(query());
 
       expect(qb.where).toHaveBeenCalledWith('status.name = :approved', {
@@ -115,7 +115,7 @@ describe('ProjectsService', () => {
       expect(qb.andWhere).toHaveBeenCalledTimes(1);
     });
 
-    it('should apply pagination and ordering', async () => {
+    it('debería aplicar paginación y ordenamiento', async () => {
       await service.findPublicApproved(query({ skip: 20, take: 5 }));
 
       expect(qb.orderBy).toHaveBeenCalledWith('project.year', 'DESC');
@@ -124,7 +124,7 @@ describe('ProjectsService', () => {
       expect(qb.take).toHaveBeenCalledWith(5);
     });
 
-    it('should not query relations when there are no matches', async () => {
+    it('no debería consultar relaciones cuando no hay coincidencias', async () => {
       const dto = query();
 
       const result = await service.findPublicApproved(dto);
@@ -134,7 +134,7 @@ describe('ProjectsService', () => {
       expect(result).toEqual({ data: [], total: 0 });
     });
 
-    it('should return cards keeping the order of the matches', async () => {
+    it('debería devolver tarjetas conservando el orden de las coincidencias', async () => {
       qb.getManyAndCount.mockResolvedValue([[{ id: 2 }, { id: 1 }], 2]);
       repository.find.mockResolvedValue([
         buildProject({ id: 1 }),
@@ -156,7 +156,7 @@ describe('ProjectsService', () => {
       });
     });
 
-    it('should skip matches that are no longer found', async () => {
+    it('debería omitir coincidencias que ya no existen', async () => {
       qb.getManyAndCount.mockResolvedValue([[{ id: 1 }, { id: 99 }], 2]);
       repository.find.mockResolvedValue([buildProject()]);
 
@@ -166,7 +166,7 @@ describe('ProjectsService', () => {
       expect(paginate).toHaveBeenCalledWith([expectedCard], 2, dto);
     });
 
-    it('should filter by years, technologies and categories', async () => {
+    it('debería filtrar por años, tecnologías y categorías', async () => {
       await service.findPublicApproved(
         query({ years: [2024], technologyIds: [1, 2], categoryIds: [3] }),
       );
@@ -184,7 +184,7 @@ describe('ProjectsService', () => {
       );
     });
 
-    it('should ignore empty filters', async () => {
+    it('debería ignorar filtros vacíos', async () => {
       await service.findPublicApproved(
         query({ years: [], technologyIds: [], categoryIds: [], search: '   ' }),
       );
@@ -192,7 +192,7 @@ describe('ProjectsService', () => {
       expect(qb.andWhere).toHaveBeenCalledTimes(1);
     });
 
-    it('should add one condition per word, up to 5', async () => {
+    it('debería agregar una condición por palabra, hasta 5', async () => {
       await service.findPublicApproved(
         query({ search: '  uno dos tres cuatro cinco seis ' }),
       );
@@ -209,7 +209,7 @@ describe('ProjectsService', () => {
       );
     });
 
-    it('should escape LIKE wildcards', async () => {
+    it('debería escapar comodines de LIKE', async () => {
       await service.findPublicApproved(query({ search: '50%_a\\b' }));
 
       expect(qb.andWhere).toHaveBeenLastCalledWith(expect.any(String), {
@@ -219,7 +219,7 @@ describe('ProjectsService', () => {
   });
 
   describe('findPublicById', () => {
-    it('should return the project detail with sorted media', async () => {
+    it('debería devolver el detalle del proyecto con medios ordenados', async () => {
       repository.findOne.mockResolvedValue(buildProject());
 
       const result = await service.findPublicById(1);
@@ -240,7 +240,7 @@ describe('ProjectsService', () => {
       });
     });
 
-    it('should throw NotFoundException when the project does not exist', async () => {
+    it('debería lanzar NotFoundException cuando el proyecto no existe', async () => {
       repository.findOne.mockResolvedValue(null);
 
       await expect(service.findPublicById(99)).rejects.toThrow(
@@ -250,7 +250,7 @@ describe('ProjectsService', () => {
   });
 
   describe('findLatestPublicApproved', () => {
-    it('should return 3 cards by default, newest first', async () => {
+    it('debería devolver 3 tarjetas por defecto, las más nuevas primero', async () => {
       qb.getMany.mockResolvedValue([buildProject()]);
 
       const result = await service.findLatestPublicApproved();
@@ -260,13 +260,13 @@ describe('ProjectsService', () => {
       expect(result).toEqual([expectedCard]);
     });
 
-    it('should respect a custom limit', async () => {
+    it('debería respetar un límite personalizado', async () => {
       await service.findLatestPublicApproved(6);
 
       expect(qb.take).toHaveBeenCalledWith(6);
     });
 
-    it('should use null when there is no category or media', async () => {
+    it('debería usar null cuando no hay categoría ni multimedia', async () => {
       qb.getMany.mockResolvedValue([
         buildProject({ category: null, multimedia: [] }),
       ]);
@@ -279,7 +279,7 @@ describe('ProjectsService', () => {
   });
 
   describe('findPublicYears', () => {
-    it('should return the list of years', async () => {
+    it('debería devolver la lista de años', async () => {
       qb.getRawMany.mockResolvedValue([{ year: 2025 }, { year: 2024 }]);
 
       await expect(service.findPublicYears()).resolves.toEqual([2025, 2024]);
@@ -288,7 +288,7 @@ describe('ProjectsService', () => {
   });
 
   describe('findPublicCategories', () => {
-    it('should return categories with numeric ids', async () => {
+    it('debería devolver categorías con ids numéricos', async () => {
       qb.getRawMany.mockResolvedValue([{ id: '1', name: 'Web' }]);
 
       await expect(service.findPublicCategories()).resolves.toEqual([
@@ -299,7 +299,7 @@ describe('ProjectsService', () => {
   });
 
   describe('findPublicTechnologies', () => {
-    it('should return technologies with numeric ids', async () => {
+    it('debería devolver tecnologías con ids numéricos', async () => {
       qb.getRawMany.mockResolvedValue([{ id: '2', name: 'Angular' }]);
 
       await expect(service.findPublicTechnologies()).resolves.toEqual([

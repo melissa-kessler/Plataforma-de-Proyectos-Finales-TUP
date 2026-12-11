@@ -26,11 +26,11 @@ describe('ProjectsController', () => {
     controller = module.get<ProjectsController>(ProjectsController);
   });
 
-  it('should be defined', () => {
+  it('debería estar definido', () => {
     expect(controller).toBeDefined();
   });
 
-  it('findPublicApproved should pass the query to the service', async () => {
+  it('findPublicApproved debería pasar la consulta al servicio', async () => {
     const query = { page: 1, limit: 10, search: 'web' } as any;
     const expected = { data: [], meta: {} };
     service.findPublicApproved.mockResolvedValue(expected);
@@ -41,7 +41,7 @@ describe('ProjectsController', () => {
     expect(service.findPublicApproved).toHaveBeenCalledWith(query);
   });
 
-  it('findLatestPublic should ask for 3 projects', async () => {
+  it('findLatestPublic debería solicitar 3 proyectos', async () => {
     const expected = [{ id: 1 }];
     service.findLatestPublicApproved.mockResolvedValue(expected);
 
@@ -49,14 +49,14 @@ describe('ProjectsController', () => {
     expect(service.findLatestPublicApproved).toHaveBeenCalledWith(3);
   });
 
-  it('findPublicYears should return the years', async () => {
+  it('findPublicYears debería devolver los años', async () => {
     service.findPublicYears.mockResolvedValue([2025, 2024]);
 
     await expect(controller.findPublicYears()).resolves.toEqual([2025, 2024]);
     expect(service.findPublicYears).toHaveBeenCalledTimes(1);
   });
 
-  it('findPublicCategories should return the categories', async () => {
+  it('findPublicCategories debería devolver las categorías', async () => {
     const expected = [{ id: 1, name: 'Web' }];
     service.findPublicCategories.mockResolvedValue(expected);
 
@@ -64,7 +64,7 @@ describe('ProjectsController', () => {
     expect(service.findPublicCategories).toHaveBeenCalledTimes(1);
   });
 
-  it('findPublicTechnologies should return the technologies', async () => {
+  it('findPublicTechnologies debería devolver las tecnologías', async () => {
     const expected = [{ id: 1, name: 'Angular' }];
     service.findPublicTechnologies.mockResolvedValue(expected);
 
@@ -74,7 +74,7 @@ describe('ProjectsController', () => {
     expect(service.findPublicTechnologies).toHaveBeenCalledTimes(1);
   });
 
-  it('findPublicById should pass the id to the service', async () => {
+  it('findPublicById debería pasar el id al servicio', async () => {
     const expected = { id: 7 };
     service.findPublicById.mockResolvedValue(expected);
 
@@ -82,7 +82,7 @@ describe('ProjectsController', () => {
     expect(service.findPublicById).toHaveBeenCalledWith(7);
   });
 
-  it('findPublicById should propagate NotFoundException', async () => {
+  it('findPublicById debería propagar NotFoundException', async () => {
     service.findPublicById.mockRejectedValue(new NotFoundException());
 
     await expect(controller.findPublicById(99)).rejects.toThrow(

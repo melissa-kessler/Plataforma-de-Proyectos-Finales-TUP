@@ -39,12 +39,12 @@ describe('CategoriesService', () => {
     service = module.get<CategoriesService>(CategoriesService);
   });
 
-  it('should be defined', () => {
+  it('debería estar definido', () => {
     expect(service).toBeDefined();
   });
 
   describe('findAll', () => {
-    it('should return the categories ordered by name', async () => {
+    it('debería devolver las categorías ordenadas por nombre', async () => {
       const categories = [{ id: 1, name: 'Web' }];
       repository.find.mockResolvedValue(categories);
 
@@ -54,7 +54,7 @@ describe('CategoriesService', () => {
   });
 
   describe('findOne', () => {
-    it('should return the category', async () => {
+    it('debería devolver la categoría', async () => {
       const category = { id: 1, name: 'Web' };
       repository.findOneBy.mockResolvedValue(category);
 
@@ -62,7 +62,7 @@ describe('CategoriesService', () => {
       expect(repository.findOneBy).toHaveBeenCalledWith({ id: 1 });
     });
 
-    it('should throw NotFoundException when it does not exist', async () => {
+    it('debería lanzar NotFoundException cuando no existe', async () => {
       repository.findOneBy.mockResolvedValue(null);
 
       await expect(service.findOne(99)).rejects.toThrow(NotFoundException);
@@ -70,7 +70,7 @@ describe('CategoriesService', () => {
   });
 
   describe('create', () => {
-    it('should create the category', async () => {
+    it('debería crear la categoría', async () => {
       const saved = { id: 1, name: 'Web' };
       repository.create.mockReturnValue({ name: 'Web' });
       repository.save.mockResolvedValue(saved);
@@ -85,7 +85,7 @@ describe('CategoriesService', () => {
       expect(repository.save).toHaveBeenCalledWith({ name: 'Web' });
     });
 
-    it('should throw ConflictException when the name is taken', async () => {
+    it('debería lanzar ConflictException cuando el nombre ya está registrado', async () => {
       qb.getExists.mockResolvedValue(true);
 
       await expect(service.create({ name: 'Web' })).rejects.toThrow(
@@ -101,7 +101,7 @@ describe('CategoriesService', () => {
       repository.save.mockImplementation(async (entity) => entity);
     });
 
-    it('should update the name', async () => {
+    it('debería actualizar el nombre', async () => {
       await expect(service.update(1, { name: 'Mobile' })).resolves.toEqual({
         id: 1,
         name: 'Mobile',
@@ -111,21 +111,21 @@ describe('CategoriesService', () => {
       });
     });
 
-    it('should not check availability when the name does not change', async () => {
+    it('no debería verificar disponibilidad cuando el nombre no cambia', async () => {
       await service.update(1, { name: 'Web' });
 
       expect(repository.createQueryBuilder).not.toHaveBeenCalled();
       expect(repository.save).toHaveBeenCalledWith({ id: 1, name: 'Web' });
     });
 
-    it('should keep the name when it is not sent', async () => {
+    it('debería conservar el nombre cuando no se envía', async () => {
       await service.update(1, {});
 
       expect(repository.createQueryBuilder).not.toHaveBeenCalled();
       expect(repository.save).toHaveBeenCalledWith({ id: 1, name: 'Web' });
     });
 
-    it('should throw ConflictException when the name is taken', async () => {
+    it('debería lanzar ConflictException cuando el nombre ya está registrado', async () => {
       qb.getExists.mockResolvedValue(true);
 
       await expect(service.update(1, { name: 'Mobile' })).rejects.toThrow(
@@ -134,7 +134,7 @@ describe('CategoriesService', () => {
       expect(repository.save).not.toHaveBeenCalled();
     });
 
-    it('should throw NotFoundException when it does not exist', async () => {
+    it('debería lanzar NotFoundException cuando no existe', async () => {
       repository.findOneBy.mockResolvedValue(null);
 
       await expect(service.update(99, { name: 'Mobile' })).rejects.toThrow(
@@ -145,7 +145,7 @@ describe('CategoriesService', () => {
   });
 
   describe('remove', () => {
-    it('should delete the category', async () => {
+    it('debería eliminar la categoría', async () => {
       repository.findOneBy.mockResolvedValue({ id: 1, name: 'Web' });
 
       await service.remove(1);
@@ -153,7 +153,7 @@ describe('CategoriesService', () => {
       expect(repository.delete).toHaveBeenCalledWith(1);
     });
 
-    it('should throw NotFoundException when it does not exist', async () => {
+    it('debería lanzar NotFoundException cuando no existe', async () => {
       repository.findOneBy.mockResolvedValue(null);
 
       await expect(service.remove(99)).rejects.toThrow(NotFoundException);

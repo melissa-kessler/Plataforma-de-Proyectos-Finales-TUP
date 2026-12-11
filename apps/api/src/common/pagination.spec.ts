@@ -5,11 +5,11 @@ describe('paginate', () => {
   const dto = (page: number, limit: number) =>
     ({ page, limit }) as PaginationDto;
 
-  it('should be defined', () => {
+  it('debería estar definido', () => {
     expect(paginate).toBeDefined();
   });
 
-  it('should return the data and meta of the first page', () => {
+  it('debería devolver los datos y metadatos de la primera página', () => {
     const result = paginate(['a', 'b'], 5, dto(1, 2));
 
     expect(result).toEqual({
@@ -25,28 +25,28 @@ describe('paginate', () => {
     });
   });
 
-  it('should have next and previous page on a middle page', () => {
+  it('debería tener página siguiente y anterior en una página intermedia', () => {
     const { meta } = paginate(['c', 'd'], 5, dto(2, 2));
 
     expect(meta.hasNextPage).toEqual(true);
     expect(meta.hasPreviousPage).toEqual(true);
   });
 
-  it('should not have next page on the last page', () => {
+  it('no debería tener página siguiente en la última página', () => {
     const { meta } = paginate(['e'], 5, dto(3, 2));
 
     expect(meta.hasNextPage).toEqual(false);
     expect(meta.hasPreviousPage).toEqual(true);
   });
 
-  it('should not add an extra page when total is a multiple of limit', () => {
+  it('no debería agregar una página extra cuando el total es múltiplo del límite', () => {
     const { meta } = paginate(['c', 'd'], 4, dto(2, 2));
 
     expect(meta.totalPages).toEqual(2);
     expect(meta.hasNextPage).toEqual(false);
   });
 
-  it('should return zero pages when there are no results', () => {
+  it('debería devolver cero páginas cuando no hay resultados', () => {
     const { meta } = paginate([], 0, dto(1, 10));
 
     expect(meta.totalPages).toEqual(0);
@@ -54,13 +54,13 @@ describe('paginate', () => {
     expect(meta.hasPreviousPage).toEqual(false);
   });
 
-  it('should not have previous page when there are no results on a later page', () => {
+  it('no debería tener página anterior cuando no hay resultados en una página posterior', () => {
     const { meta } = paginate([], 0, dto(3, 10));
 
     expect(meta.hasPreviousPage).toEqual(false);
   });
 
-  it('should have previous page when the page is out of range', () => {
+  it('debería tener página anterior cuando la página está fuera de rango', () => {
     const { meta } = paginate([], 5, dto(10, 2));
 
     expect(meta.hasNextPage).toEqual(false);

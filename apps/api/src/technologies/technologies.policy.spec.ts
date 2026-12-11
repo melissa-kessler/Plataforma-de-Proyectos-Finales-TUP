@@ -15,40 +15,40 @@ describe('TechnologiesPolicy', () => {
     policy = new TechnologiesPolicy();
   });
 
-  it('should be defined', () => {
+  it('debería estar definido', () => {
     expect(policy).toBeDefined();
   });
 
   describe('before', () => {
-    it('should allow an admin', () => {
+    it('debería permitir a un administrador', () => {
       expect(policy.before(userWithRoles(UserRole.ADMIN))).toBe(true);
     });
 
-    it('should allow a user with admin among other roles', () => {
+    it('debería permitir a un usuario con el rol administrador entre otros roles', () => {
       const user = userWithRoles(...otherRoles, UserRole.ADMIN);
 
       expect(policy.before(user)).toBe(true);
     });
 
-    it('should not decide for a user without roles', () => {
+    it('no debería decidir para un usuario sin roles', () => {
       expect(policy.before(userWithRoles())).toBeUndefined();
     });
 
-    it('should not decide for a user with other roles', () => {
+    it('no debería decidir para un usuario con otros roles', () => {
       expect(policy.before(userWithRoles(...otherRoles))).toBeUndefined();
     });
 
-    it('should not decide for an anonymous user', () => {
+    it('no debería decidir para un usuario anónimo', () => {
       expect(policy.before(null)).toBeUndefined();
     });
   });
 
   describe.each(['create', 'update', 'remove'] as const)('%s', (ability) => {
-    it('should deny a non admin user', () => {
+    it('debería denegar a un usuario que no es administrador', () => {
       expect(policy[ability](userWithRoles(...otherRoles))).toBe(false);
     });
 
-    it('should deny an anonymous user', () => {
+    it('debería denegar a un usuario anónimo', () => {
       expect(policy[ability](null)).toBe(false);
     });
   });

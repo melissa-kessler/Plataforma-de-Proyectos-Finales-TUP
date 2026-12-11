@@ -27,31 +27,31 @@ describe('CategoriesController', () => {
     controller = module.get<CategoriesController>(CategoriesController);
   });
 
-  it('should be defined', () => {
+  it('debería estar definido', () => {
     expect(controller).toBeDefined();
   });
 
-  it('findAll should return the categories', async () => {
+  it('findAll debería devolver las categorías', async () => {
     service.findAll.mockResolvedValue([category]);
 
     await expect(controller.findAll()).resolves.toEqual([category]);
     expect(service.findAll).toHaveBeenCalledTimes(1);
   });
 
-  it('findOne should pass the id to the service', async () => {
+  it('findOne debería pasar el id al servicio', async () => {
     service.findOne.mockResolvedValue(category);
 
     await expect(controller.findOne(1)).resolves.toEqual(category);
     expect(service.findOne).toHaveBeenCalledWith(1);
   });
 
-  it('findOne should propagate NotFoundException', async () => {
+  it('findOne debería propagar NotFoundException', async () => {
     service.findOne.mockRejectedValue(new NotFoundException());
 
     await expect(controller.findOne(99)).rejects.toThrow(NotFoundException);
   });
 
-  it('create should pass the dto to the service', async () => {
+  it('create debería pasar el dto al servicio', async () => {
     service.create.mockResolvedValue(category);
 
     await expect(controller.create({ name: 'Web' })).resolves.toEqual(
@@ -60,7 +60,7 @@ describe('CategoriesController', () => {
     expect(service.create).toHaveBeenCalledWith({ name: 'Web' });
   });
 
-  it('create should propagate ConflictException', async () => {
+  it('create debería propagar ConflictException', async () => {
     service.create.mockRejectedValue(new ConflictException());
 
     await expect(controller.create({ name: 'Web' })).rejects.toThrow(
@@ -68,7 +68,7 @@ describe('CategoriesController', () => {
     );
   });
 
-  it('update should pass the id and dto to the service', async () => {
+  it('update debería pasar el id y el dto al servicio', async () => {
     const updated = { id: 1, name: 'Mobile' };
     service.update.mockResolvedValue(updated);
 
@@ -78,14 +78,14 @@ describe('CategoriesController', () => {
     expect(service.update).toHaveBeenCalledWith(1, { name: 'Mobile' });
   });
 
-  it('remove should call the service and return nothing', async () => {
+  it('remove debería llamar al servicio y no devolver nada', async () => {
     service.remove.mockResolvedValue(undefined);
 
     await expect(controller.remove(1)).resolves.toBeUndefined();
     expect(service.remove).toHaveBeenCalledWith(1);
   });
 
-  it('remove should propagate NotFoundException', async () => {
+  it('remove debería propagar NotFoundException', async () => {
     service.remove.mockRejectedValue(new NotFoundException());
 
     await expect(controller.remove(99)).rejects.toThrow(NotFoundException);
