@@ -7,7 +7,7 @@ body:
 
     \r
 
-    \    \"avatarUrl\": null,\r
+    \    \"avatarUrl\": \"https://avatars.githubusercontent.com/u/583231?v=4\",\r
 
     \    \"position\": \"Desarrollador Fullstack\",\r
 
@@ -20,6 +20,20 @@ body:
     \    \"linkedinUrl\": \"https://linkdin.com/usuario\",\r
 
     \    \"websiteUrl\": \"https://website.com/usuario\",\r
+
+    \    \"skills\": [\r
+
+    \        \"Docker\",\r
+
+    \        \"React\",\r
+
+    \        \"Java\",\r
+
+    \        \"JavaScript\",\r
+
+    \        \"Node.js\"\r
+
+    \    ],\r
 
     \    \"isPublic\": true\r
 
