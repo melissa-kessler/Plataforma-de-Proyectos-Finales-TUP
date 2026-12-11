@@ -111,6 +111,9 @@ export const LIMITS = {
   summaryMaxChars: 160,
   /** RF-001. */
   passwordMinChars: 8,
+  /** Habilidades por perfil de usuario. */
+  maxSkills: 20,
+  maxSkillChars: 50,
   /** Objetivo de tiempo de respuesta del equipo docente. */
   reviewSlaBusinessDays: 15,
   /** Retención por defecto de logs. */

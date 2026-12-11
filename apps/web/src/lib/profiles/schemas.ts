@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LIMITS } from "@/constants";
 
 const optionalUrl = z
     .string()
@@ -21,6 +22,28 @@ export const updateProfileSchema = z.object({
     githubUrl: optionalUrl,
     linkedinUrl: optionalUrl,
     websiteUrl: optionalUrl,
+    skills: z
+        .array(
+            z
+                .string()
+                .trim()
+                .min(1, "Las habilidades no pueden estar vacías.")
+                .max(
+                    LIMITS.maxSkillChars,
+                    `Cada habilidad puede tener como máximo ${LIMITS.maxSkillChars} caracteres.`,
+                ),
+        )
+        .max(
+            LIMITS.maxSkills,
+            `Podés cargar como máximo ${LIMITS.maxSkills} habilidades.`,
+        )
+        .refine(
+            (items) => {
+                const normalized = items.map((item) => item.toLowerCase());
+                return new Set(normalized).size === normalized.length;
+            },
+            { message: "No podés repetir habilidades." },
+        ),
 });
 
 export type UpdateProfileValues = z.infer<typeof updateProfileSchema>;

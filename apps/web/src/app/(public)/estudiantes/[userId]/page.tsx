@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { AppLink } from "@/components/ui/AppLink";
+import { AppLink, Chip } from "@/components";
 import { ROUTES } from "@/constants";
 import { getPublicProfileById } from "@/lib/profiles/api";
 
@@ -115,6 +115,25 @@ async function StudentProfileContent({ params }: PageProps) {
                             ) : (
                                 <p className="mt-3 text-sm italic text-ink-muted">
                                     Sin presentación cargada.
+                                </p>
+                            )}
+                        </section>
+
+                        <section className="rounded-card border border-line bg-white p-6">
+                            <h2 className="text-xs font-bold uppercase tracking-wider text-brand">
+                                Habilidades
+                            </h2>
+                            {profile.skills.length > 0 ? (
+                                <ul className="mt-3 flex flex-wrap gap-2">
+                                    {profile.skills.map((skill) => (
+                                        <li key={skill}>
+                                            <Chip size="sm">{skill}</Chip>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : (
+                                <p className="mt-3 text-sm italic text-ink-muted">
+                                    Sin habilidades cargadas.
                                 </p>
                             )}
                         </section>

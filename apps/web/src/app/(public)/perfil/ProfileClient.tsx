@@ -3,12 +3,17 @@
 import Image from "next/image";
 import { useState, type SubmitEvent } from "react";
 import { updateMyProfileAction } from "@/actions/profiles";
-import { Alert } from "@/components/ui/Alert";
-import { AppLink } from "@/components/ui/AppLink";
-import { Button } from "@/components/ui/Button";
-import { Checkbox } from "@/components/ui/forms/Choice";
-import { TextField } from "@/components/ui/forms/TextField";
-import { ROUTES } from "@/constants";
+import {
+    Alert,
+    AppLink,
+    Button,
+    Checkbox,
+    Chip,
+    FormField,
+    TagInput,
+    TextField,
+} from "@/components";
+import { LIMITS, ROUTES, TECH_SUGGESTIONS } from "@/constants";
 import type { MyProfile } from "@/lib/profiles/types";
 
 export function ProfileClient({
@@ -17,6 +22,8 @@ export function ProfileClient({
     initialProfile: MyProfile;
 }) {
     const [profile, setProfile] = useState<MyProfile>(initialProfile);
+    const [skills, setSkills] = useState<string[]>(initialProfile.skills ?? []);
+    const [skillsError, setSkillsError] = useState<string | null>(null);
     const [isEditing, setIsEditing] = useState(false);
     const [pending, setPending] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -25,6 +32,44 @@ export function ProfileClient({
     const fullName = `${profile.firstName} ${profile.lastName}`.trim();
     const initials =
         `${profile.firstName.charAt(0)}${profile.lastName.charAt(0)}`.toUpperCase();
+
+    const availableSuggestions = TECH_SUGGESTIONS.filter(
+        (tech) =>
+            !skills.some((skill) => skill.toLowerCase() === tech.toLowerCase()),
+    );
+
+    const handleSkillsChange = (next: string[]) => {
+        const seen = new Set<string>();
+        const deduped: string[] = [];
+
+        for (const rawSkill of next) {
+            const skill = rawSkill.trim();
+            if (!skill) continue;
+
+            if (skill.length > LIMITS.maxSkillChars) {
+                setSkillsError(
+                    `Cada habilidad puede tener como máximo ${LIMITS.maxSkillChars} caracteres.`,
+                );
+                return;
+            }
+
+            const key = skill.toLowerCase();
+            if (seen.has(key)) continue;
+
+            seen.add(key);
+            deduped.push(skill);
+        }
+
+        if (deduped.length > LIMITS.maxSkills) {
+            setSkillsError(
+                `Podés cargar como máximo ${LIMITS.maxSkills} habilidades.`,
+            );
+            return;
+        }
+
+        setSkillsError(null);
+        setSkills(deduped);
+    };
 
     const links = [
         { label: "GitHub", href: profile.githubUrl },
@@ -52,14 +97,21 @@ export function ProfileClient({
                 githubUrl: String(fd.get("githubUrl") ?? ""),
                 linkedinUrl: String(fd.get("linkedinUrl") ?? ""),
                 websiteUrl: String(fd.get("websiteUrl") ?? ""),
+                skills,
             });
 
             if (!result.ok || !result.data) {
+                const fieldSkillsError = result.fieldErrors?.skills?.[0];
+                if (fieldSkillsError) {
+                    setSkillsError(fieldSkillsError);
+                }
                 setError(result.error ?? "No se pudo actualizar el perfil.");
                 return;
             }
 
             setProfile(result.data);
+            setSkills(result.data.skills ?? []);
+            setSkillsError(null);
             setIsEditing(false);
             setSavedNotice(true);
         } finally {
@@ -157,6 +209,23 @@ export function ProfileClient({
                             />
                         </div>
 
+                        <FormField
+                            label="Habilidades"
+                            hint={`Presioná Enter o coma para agregar (${skills.length}/${LIMITS.maxSkills}).`}
+                            error={skillsError}
+                        >
+                            {(control) => (
+                                <TagInput
+                                    id={control.id}
+                                    value={skills}
+                                    onChange={handleSkillsChange}
+                                    suggestions={availableSuggestions}
+                                    placeholder="Ej.: React, Node.js, PostgreSQL"
+                                    disabled={pending}
+                                />
+                            )}
+                        </FormField>
+
                         <div className="rounded-lg border border-line bg-brand-wash/50 p-4">
                             <Checkbox
                                 name="isPublic"
@@ -172,6 +241,8 @@ export function ProfileClient({
                                 variant="outline"
                                 onClick={() => {
                                     setError(null);
+                                    setSkillsError(null);
+                                    setSkills(profile.skills ?? []);
                                     setIsEditing(false);
                                 }}
                                 disabled={pending}
@@ -249,6 +320,8 @@ export function ProfileClient({
                                 type="button"
                                 onClick={() => {
                                     setError(null);
+                                    setSkillsError(null);
+                                    setSkills(profile.skills ?? []);
                                     setSavedNotice(false);
                                     setIsEditing(true);
                                 }}
@@ -283,6 +356,25 @@ export function ProfileClient({
                             ) : (
                                 <p className="mt-3 text-sm italic text-ink-muted">
                                     Sin presentación cargada.
+                                </p>
+                            )}
+                        </section>
+
+                        <section className="rounded-card border border-line bg-white p-6">
+                            <h2 className="text-xs font-bold uppercase tracking-wider text-brand">
+                                Habilidades
+                            </h2>
+                            {profile.skills.length > 0 ? (
+                                <ul className="mt-3 flex flex-wrap gap-2">
+                                    {profile.skills.map((skill) => (
+                                        <li key={skill}>
+                                            <Chip size="sm">{skill}</Chip>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : (
+                                <p className="mt-3 text-sm italic text-ink-muted">
+                                    Sin habilidades cargadas.
                                 </p>
                             )}
                         </section>

@@ -1,5 +1,7 @@
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsEmail,
   IsOptional,
@@ -69,4 +71,11 @@ export class UpdateProfileDto {
   @IsUrl(HTTP_URL_OPTIONS)
   @MaxLength(255)
   websiteUrl?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(50, { each: true })
+  skills?: string[];
 }

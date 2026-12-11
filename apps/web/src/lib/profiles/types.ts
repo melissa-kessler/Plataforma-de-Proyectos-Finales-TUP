@@ -12,6 +12,7 @@ export type PublicProfile = {
     githubUrl: string | null;
     linkedinUrl: string | null;
     websiteUrl: string | null;
+    skills: string[];
     updatedAt: string;
 };
 

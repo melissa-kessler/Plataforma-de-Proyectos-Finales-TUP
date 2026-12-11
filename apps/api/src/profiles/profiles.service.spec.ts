@@ -32,6 +32,7 @@ const makeProfile = (overrides: Partial<Profile> = {}): Profile => {
     githubUrl: null,
     linkedinUrl: null,
     websiteUrl: null,
+    skills: [],
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     user,
@@ -125,6 +126,7 @@ describe('ProfilesService', () => {
         isPublic: false,
         bio: 'Bio privada',
         publicEmail: 'contacto@utn.edu.ar',
+        skills: ['React', 'TypeScript'],
       });
       profileRepoMock.findOne.mockResolvedValue(profile);
 
@@ -146,6 +148,7 @@ describe('ProfilesService', () => {
         githubUrl: null,
         linkedinUrl: null,
         websiteUrl: null,
+        skills: ['React', 'TypeScript'],
         updatedAt: profile.updatedAt,
         isPublic: false,
       });
@@ -265,6 +268,73 @@ describe('ProfilesService', () => {
       );
       expect(result.bio).toBe('Primera bio');
     });
+
+    it('deberia limpiar espacios, descartar vacios y deduplicar skills sin distinguir mayusculas', async () => {
+      const existing = makeProfile({ skills: ['Java'] });
+      profileRepoMock.findOneBy.mockResolvedValue(existing);
+      profileRepoMock.save.mockImplementation((p: Profile) =>
+        Promise.resolve(p),
+      );
+      profileRepoMock.findOne.mockResolvedValue(existing);
+
+      const result = await service.updateMine(existing.userId, {
+        skills: [
+          '  React  ',
+          '',
+          '   ',
+          'react',
+          'Node.js',
+          'NODE.JS',
+          'TypeScript',
+        ],
+      });
+
+      expect(profileRepoMock.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          skills: ['React', 'Node.js', 'TypeScript'],
+        }),
+      );
+      expect(result.skills).toEqual(['React', 'Node.js', 'TypeScript']);
+    });
+
+    it('deberia vaciar los skills cuando se envia un arreglo vacio', async () => {
+      const existing = makeProfile({ skills: ['React', 'Node.js'] });
+      profileRepoMock.findOneBy.mockResolvedValue(existing);
+      profileRepoMock.save.mockImplementation((p: Profile) =>
+        Promise.resolve(p),
+      );
+      profileRepoMock.findOne.mockResolvedValue(existing);
+
+      const result = await service.updateMine(existing.userId, {
+        skills: [],
+      });
+
+      expect(profileRepoMock.save).toHaveBeenCalledWith(
+        expect.objectContaining({ skills: [] }),
+      );
+      expect(result.skills).toEqual([]);
+    });
+
+    it('deberia preservar los skills existentes cuando no se envian en la actualizacion', async () => {
+      const existing = makeProfile({ skills: ['React', 'PostgreSQL'] });
+      profileRepoMock.findOneBy.mockResolvedValue(existing);
+      profileRepoMock.save.mockImplementation((p: Profile) =>
+        Promise.resolve(p),
+      );
+      profileRepoMock.findOne.mockResolvedValue(existing);
+
+      const result = await service.updateMine(existing.userId, {
+        bio: 'Nueva bio',
+      });
+
+      expect(profileRepoMock.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bio: 'Nueva bio',
+          skills: ['React', 'PostgreSQL'],
+        }),
+      );
+      expect(result.skills).toEqual(['React', 'PostgreSQL']);
+    });
   });
 
   describe('findPublic', () => {
@@ -326,6 +396,7 @@ describe('ProfilesService', () => {
           githubUrl: null,
           linkedinUrl: null,
           websiteUrl: null,
+          skills: [],
           updatedAt: profile.updatedAt,
         },
       ]);
@@ -369,7 +440,10 @@ describe('ProfilesService', () => {
 
   describe('findPublicByUserId', () => {
     it('deberia devolver el perfil publico si existe y el usuario esta activo', async () => {
-      const profile = makeProfile({ bio: 'Bio publica' });
+      const profile = makeProfile({
+        bio: 'Bio publica',
+        skills: ['TypeScript', 'NestJS'],
+      });
       profileRepoMock.findOne.mockResolvedValue(profile);
 
       const result = await service.findPublicByUserId(profile.userId);
@@ -394,6 +468,7 @@ describe('ProfilesService', () => {
         githubUrl: null,
         linkedinUrl: null,
         websiteUrl: null,
+        skills: ['TypeScript', 'NestJS'],
         updatedAt: profile.updatedAt,
       });
       expect(result).not.toHaveProperty('isPublic');

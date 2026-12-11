@@ -76,6 +76,15 @@ export class Profile {
   })
   websiteUrl: string | null;
 
+  @Column({
+    name: 'skills',
+    type: 'varchar',
+    length: 50,
+    array: true,
+    default: [],
+  })
+  skills: string[];
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 

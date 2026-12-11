@@ -19,6 +19,7 @@ export interface PublicProfile {
   githubUrl: string | null;
   linkedinUrl: string | null;
   websiteUrl: string | null;
+  skills: string[];
   updatedAt: Date;
 }
 
@@ -101,6 +102,10 @@ export class ProfilesService {
       profile.websiteUrl = updateProfileDto.websiteUrl;
     }
 
+    if (updateProfileDto.skills !== undefined) {
+      profile.skills = this.normalizeSkills(updateProfileDto.skills);
+    }
+
     await this.profilesRepository.save(profile);
 
     return this.findMine(userId);
@@ -171,8 +176,27 @@ export class ProfilesService {
       githubUrl: profile.githubUrl,
       linkedinUrl: profile.linkedinUrl,
       websiteUrl: profile.websiteUrl,
+      skills: profile.skills ?? [],
       updatedAt: profile.updatedAt,
     };
+  }
+
+  private normalizeSkills(skills: string[]): string[] {
+    const seen = new Set<string>();
+    const normalized: string[] = [];
+
+    for (const rawSkill of skills) {
+      const skill = rawSkill.trim();
+      if (!skill) continue;
+
+      const key = skill.toLowerCase();
+      if (seen.has(key)) continue;
+
+      seen.add(key);
+      normalized.push(skill);
+    }
+
+    return normalized;
   }
 
   private toMyProfile(profile: Profile): MyProfile {
