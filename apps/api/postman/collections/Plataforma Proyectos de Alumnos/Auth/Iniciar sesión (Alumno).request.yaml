@@ -7,7 +7,7 @@ body:
 
     \    \"email\": \"alumno@utn.edu.ar\",\r
 
-    \    \"password\": \"password1234\"\r
+    \    \"password\": \"contraseña\"\r
 
     }"
 scripts:

@@ -1,0 +1,55 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Query,
+} from '@nestjs/common';
+import { CurrentUser, Public } from '@nestjs/authentication';
+import {
+  ProfilesService,
+  type MyProfile,
+  type PublicProfile,
+} from './profiles.service';
+import { FindProfilesQueryDto } from './dto/find-profiles-query.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import type { PaginatedResult } from '../common/pagination';
+import { Can } from '@nestjs/authorization';
+
+@Controller('profiles')
+export class ProfilesController {
+  constructor(private readonly profilesService: ProfilesService) {}
+
+  @Public()
+  @Get()
+  findPublic(
+    @Query() query: FindProfilesQueryDto,
+  ): Promise<PaginatedResult<PublicProfile>> {
+    return this.profilesService.findPublic(query);
+  }
+
+  @Get('me')
+  @Can.Anyone()
+  findMine(@CurrentUser('id') userId: string): Promise<MyProfile> {
+    return this.profilesService.findMine(userId);
+  }
+
+  @Patch('me')
+  @Can.Anyone()
+  updateMine(
+    @CurrentUser('id') userId: string,
+    @Body() updateProfileDto: UpdateProfileDto,
+  ): Promise<MyProfile> {
+    return this.profilesService.updateMine(userId, updateProfileDto);
+  }
+
+  @Public()
+  @Get(':userId')
+  findPublicByUserId(
+    @Param('userId', ParseUUIDPipe) userId: string,
+  ): Promise<PublicProfile> {
+    return this.profilesService.findPublicByUserId(userId);
+  }
+}

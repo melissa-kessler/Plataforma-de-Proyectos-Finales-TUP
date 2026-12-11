@@ -23,7 +23,8 @@ scripts:
 
       \  if (admin) pm.collectionVariables.set('adminId', admin.id);\r
 
-      \  if (professor) pm.collectionVariables.set('professorId', professor.id);\r
+      \  if (professor) pm.collectionVariables.set('professorId',
+      professor.id);\r
 
       \  if (student) pm.collectionVariables.set('studentId', student.id);\r
 

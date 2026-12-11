@@ -9,7 +9,7 @@ import type { RefreshResponse } from "./lib/auth/types";
 const API_URL = process.env.API_INTERNAL_URL ?? "http://api:3001";
 
 const AUTH_ROUTES = ["/login", "/register"];
-const PROTECTED_PREFIXES = ["/dashboard", "/admin", "/perfil"];
+const PROTECTED_PREFIXES = ["/dashboard", "/admin", "/perfil", "/docente"];
 
 const inflightRefreshes = new Map<string, Promise<RefreshResponse | null>>();
 
@@ -90,8 +90,8 @@ export async function proxy(request: NextRequest) {
     const remember = request.cookies.get(AUTH_COOKIES.remember)?.value === "1";
 
     const isAuthRoute = AUTH_ROUTES.some((route) => pathname.startsWith(route));
-    const isProtected = PROTECTED_PREFIXES.some((prefix) =>
-        pathname.startsWith(prefix),
+    const isProtected = PROTECTED_PREFIXES.some(
+        (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
     );
 
     let hasValidSession = Boolean(

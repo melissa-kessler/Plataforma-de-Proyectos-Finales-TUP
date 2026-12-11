@@ -1,0 +1,208 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Profile } from './entities/profile.entity';
+import { UserRole, UserStatus } from '../users/entities/user.entity';
+import { paginate, type PaginatedResult } from '../common/pagination';
+import type { UpdateProfileDto } from './dto/update-profile.dto';
+import type { FindProfilesQueryDto } from './dto/find-profiles-query.dto';
+
+export interface PublicProfile {
+  userId: string;
+  firstName: string;
+  lastName: string;
+  roles: UserRole[];
+  avatarUrl: string | null;
+  position: string | null;
+  publicEmail: string | null;
+  bio: string | null;
+  githubUrl: string | null;
+  linkedinUrl: string | null;
+  websiteUrl: string | null;
+  skills: string[];
+  updatedAt: Date;
+}
+
+export interface MyProfile extends PublicProfile {
+  isPublic: boolean;
+}
+
+@Injectable()
+export class ProfilesService {
+  constructor(
+    @InjectRepository(Profile)
+    private readonly profilesRepository: Repository<Profile>,
+  ) {}
+
+  async createDefault(userId: string, isPublic: boolean): Promise<void> {
+    await this.profilesRepository
+      .createQueryBuilder()
+      .insert()
+      .into(Profile)
+      .values({ userId, isPublic })
+      .orIgnore()
+      .execute();
+  }
+
+  async findMine(userId: string): Promise<MyProfile> {
+    const profile = await this.profilesRepository.findOne({
+      where: { userId },
+      relations: { user: true },
+    });
+
+    if (!profile) {
+      throw new NotFoundException(
+        `Perfil del usuario con id ${userId} no encontrado`,
+      );
+    }
+
+    return this.toMyProfile(profile);
+  }
+
+  async updateMine(
+    userId: string,
+    updateProfileDto: UpdateProfileDto,
+  ): Promise<MyProfile> {
+    const profile =
+      (await this.profilesRepository.findOneBy({ userId })) ??
+      this.profilesRepository.create({ userId });
+
+    if (updateProfileDto.isPublic !== undefined) {
+      profile.isPublic = updateProfileDto.isPublic;
+    }
+
+    if (updateProfileDto.avatarUrl !== undefined) {
+      profile.avatarUrl = updateProfileDto.avatarUrl;
+    }
+
+    if (updateProfileDto.position !== undefined) {
+      profile.position = updateProfileDto.position;
+    }
+
+    if (updateProfileDto.publicEmail !== undefined) {
+      profile.publicEmail =
+        updateProfileDto.publicEmail !== null
+          ? updateProfileDto.publicEmail.trim().toLowerCase()
+          : null;
+    }
+
+    if (updateProfileDto.bio !== undefined) {
+      profile.bio = updateProfileDto.bio;
+    }
+
+    if (updateProfileDto.githubUrl !== undefined) {
+      profile.githubUrl = updateProfileDto.githubUrl;
+    }
+
+    if (updateProfileDto.linkedinUrl !== undefined) {
+      profile.linkedinUrl = updateProfileDto.linkedinUrl;
+    }
+
+    if (updateProfileDto.websiteUrl !== undefined) {
+      profile.websiteUrl = updateProfileDto.websiteUrl;
+    }
+
+    if (updateProfileDto.skills !== undefined) {
+      profile.skills = this.normalizeSkills(updateProfileDto.skills);
+    }
+
+    await this.profilesRepository.save(profile);
+
+    return this.findMine(userId);
+  }
+
+  async findPublic(
+    query: FindProfilesQueryDto,
+  ): Promise<PaginatedResult<PublicProfile>> {
+    const { skip, take } = query;
+    const search = query.search?.trim();
+
+    const qb = this.profilesRepository
+      .createQueryBuilder('profile')
+      .innerJoin('profile.user', 'user')
+      .addSelect(['user.id', 'user.firstName', 'user.lastName', 'user.roles'])
+      .where('profile.isPublic = :isPublic', { isPublic: true })
+      .andWhere('user.status = :status', { status: UserStatus.ACTIVE });
+
+    if (search) {
+      qb.andWhere(
+        `(user.firstName ILIKE :search OR user.lastName ILIKE :search OR (user.firstName || ' ' || user.lastName) ILIKE :search OR profile.position ILIKE :search)`,
+        { search: `%${search}%` },
+      );
+    }
+
+    const [profiles, total] = await qb
+      .orderBy('user.lastName', 'ASC')
+      .addOrderBy('user.firstName', 'ASC')
+      .addOrderBy('profile.userId', 'ASC')
+      .skip(skip)
+      .take(take)
+      .getManyAndCount();
+
+    return paginate(
+      profiles.map((profile) => this.toPublicProfile(profile)),
+      total,
+      query,
+    );
+  }
+
+  async findPublicByUserId(userId: string): Promise<PublicProfile> {
+    const profile = await this.profilesRepository.findOne({
+      where: {
+        userId,
+        isPublic: true,
+        user: { status: UserStatus.ACTIVE },
+      },
+      relations: { user: true },
+    });
+
+    if (!profile) {
+      throw new NotFoundException(`Perfil con id ${userId} no encontrado`);
+    }
+
+    return this.toPublicProfile(profile);
+  }
+
+  private toPublicProfile(profile: Profile): PublicProfile {
+    return {
+      userId: profile.userId,
+      firstName: profile.user.firstName,
+      lastName: profile.user.lastName,
+      roles: profile.user.roles,
+      avatarUrl: profile.avatarUrl,
+      position: profile.position,
+      publicEmail: profile.publicEmail,
+      bio: profile.bio,
+      githubUrl: profile.githubUrl,
+      linkedinUrl: profile.linkedinUrl,
+      websiteUrl: profile.websiteUrl,
+      skills: profile.skills ?? [],
+      updatedAt: profile.updatedAt,
+    };
+  }
+
+  private normalizeSkills(skills: string[]): string[] {
+    const seen = new Set<string>();
+    const normalized: string[] = [];
+
+    for (const rawSkill of skills) {
+      const skill = rawSkill.trim();
+      if (!skill) continue;
+
+      const key = skill.toLowerCase();
+      if (seen.has(key)) continue;
+
+      seen.add(key);
+      normalized.push(skill);
+    }
+
+    return normalized;
+  }
+
+  private toMyProfile(profile: Profile): MyProfile {
+    return {
+      ...this.toPublicProfile(profile),
+      isPublic: profile.isPublic,
+    };
+  }
+}

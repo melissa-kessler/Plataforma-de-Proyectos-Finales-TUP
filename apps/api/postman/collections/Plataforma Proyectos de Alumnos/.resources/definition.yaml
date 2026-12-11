@@ -5,3 +5,5 @@ variables:
   professorId: ""
   studentId: ""
   baseUrl: ""
+  accessToken: ""
+  refreshToken: ""

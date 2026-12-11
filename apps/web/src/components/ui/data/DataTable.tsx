@@ -8,6 +8,7 @@ export type DataTableColumn<T> = {
   header: string;
   /** Ancho de la columna en CSS grid: "2fr", "120px", "minmax(0,1fr)". Por defecto "1fr". */
   width?: string;
+  align?: "left" | "right";
   cell: (row: T, index: number) => ReactNode;
 };
 
@@ -48,7 +49,11 @@ export function DataTable<T>({
           className={cn(rowClass, "bg-brand-wash text-[13px] font-bold tracking-[.6px] text-ink-nav uppercase")}
         >
           {columns.map((c) => (
-            <span key={c.key} role="columnheader">
+            <span
+              key={c.key}
+              role="columnheader"
+              className={cn(c.align === "right" && "text-right")}
+            >
               {c.header}
             </span>
           ))}
@@ -61,7 +66,11 @@ export function DataTable<T>({
             className={cn(rowClass, "border-t border-line-soft")}
           >
             {columns.map((c) => (
-              <div key={c.key} role="cell" className="min-w-0">
+              <div
+                key={c.key}
+                role="cell"
+                className={cn("min-w-0", c.align === "right" && "flex justify-end")}
+              >
                 {c.cell(row, i)}
               </div>
             ))}
