@@ -13,3 +13,10 @@ export type PaginatedResult<T> = {
   data: T[];
   meta: PaginationMeta;
 };
+
+export type CreateUserPayload = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  roles: UserRole[];
+};

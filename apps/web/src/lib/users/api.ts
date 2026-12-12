@@ -1,6 +1,6 @@
 import "server-only";
 import { apiFetch } from "@/lib/api/server-client";
-import type { PaginatedResult, SafeUser } from "./types";
+import type { CreateUserPayload, PaginatedResult, SafeUser } from "./types";
 
 type PaginationParams = {
   page?: number;
@@ -37,6 +37,16 @@ export async function getUsers(
   const qs = buildPaginationQuery(params);
   return apiFetch<PaginatedResult<SafeUser>>(`/api/users${qs}`, {
     auth: true,
+  });
+}
+
+export async function createUser(
+  payload: CreateUserPayload,
+): Promise<SafeUser> {
+  return apiFetch<SafeUser>("/api/users", {
+    method: "POST",
+    auth: true,
+    body: payload,
   });
 }
 

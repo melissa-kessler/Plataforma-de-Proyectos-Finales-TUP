@@ -2,7 +2,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { TokenService } from '@nestjs/authentication';
+import { PasswordHasher, TokenService } from '@nestjs/authentication';
 import { Mailer } from '@nestjs/mail';
 import { ArrayContains, Not } from 'typeorm';
 import { UsersService } from './users.service';
@@ -17,6 +17,7 @@ import { PaginationDto } from '../common/dto/pagination.dto';
 import { ProfilesService } from '../profiles/profiles.service';
 import type { Profile } from '../profiles/entities/profile.entity';
 import { AccountApprovedMail } from './mails/account-approved.mail';
+import { AccountCreatedMail } from './mails/account-created.mail';
 
 const makeSafeUser = (overrides: Partial<SafeUser> = {}): SafeUser => ({
   id: '06604ab8-e06b-4b22-a723-f47e2c67671f',
@@ -81,6 +82,10 @@ describe('UsersService', () => {
     revokeAll: jest.fn(),
   };
 
+  const passwordHasherMock = {
+    hash: jest.fn(),
+  };
+
   const profilesServiceMock = {
     createDefault: jest.fn(),
   };
@@ -112,6 +117,10 @@ describe('UsersService', () => {
           useValue: tokenServiceMock,
         },
         {
+          provide: PasswordHasher,
+          useValue: passwordHasherMock,
+        },
+        {
           provide: ProfilesService,
           useValue: profilesServiceMock,
         },
@@ -130,7 +139,7 @@ describe('UsersService', () => {
   });
 
   describe('create', () => {
-    it('deberia crear un usuario normalizando el email y sin exponer la contraseña', async () => {
+    it('deberia crear un usuario pendiente con rol estudiante, hashear la contraseña, normalizar el email y sin crear perfil', async () => {
       const dto = {
         firstName: 'Nuevo',
         lastName: 'Usuario',
@@ -141,11 +150,13 @@ describe('UsersService', () => {
         firstName: dto.firstName,
         lastName: dto.lastName,
         email: 'nuevo@utn.edu.ar',
-        password: dto.password,
+        password: 'hashed-password',
+        roles: [UserRole.STUDENT],
         status: UserStatus.PENDING,
       });
 
       userRepoMock.existsBy.mockResolvedValue(false);
+      passwordHasherMock.hash.mockResolvedValue('hashed-password');
       userRepoMock.create.mockReturnValue(createdEntity);
       userRepoMock.save.mockResolvedValue(createdEntity);
 
@@ -154,18 +165,25 @@ describe('UsersService', () => {
       expect(userRepoMock.existsBy).toHaveBeenCalledWith({
         email: 'nuevo@utn.edu.ar',
       });
+      expect(passwordHasherMock.hash).toHaveBeenCalledWith(dto.password);
       expect(userRepoMock.create).toHaveBeenCalledWith({
-        ...dto,
+        firstName: dto.firstName,
+        lastName: dto.lastName,
         email: 'nuevo@utn.edu.ar',
+        password: 'hashed-password',
+        roles: [UserRole.STUDENT],
+        status: UserStatus.PENDING,
       });
       expect(userRepoMock.save).toHaveBeenCalledWith(createdEntity);
+      expect(profilesServiceMock.createDefault).not.toHaveBeenCalled();
+      expect(mailerMock.send).not.toHaveBeenCalled();
       expect(result).toEqual({
         id: createdEntity.id,
         firstName: createdEntity.firstName,
         lastName: createdEntity.lastName,
         email: 'nuevo@utn.edu.ar',
-        roles: createdEntity.roles,
-        status: createdEntity.status,
+        roles: [UserRole.STUDENT],
+        status: UserStatus.PENDING,
         createdAt: createdEntity.createdAt,
         updatedAt: createdEntity.updatedAt,
       });
@@ -182,8 +200,179 @@ describe('UsersService', () => {
       userRepoMock.existsBy.mockResolvedValue(true);
 
       await expect(service.create(dto)).rejects.toThrow(ConflictException);
+      expect(passwordHasherMock.hash).not.toHaveBeenCalled();
       expect(userRepoMock.create).not.toHaveBeenCalled();
       expect(userRepoMock.save).not.toHaveBeenCalled();
+      expect(profilesServiceMock.createDefault).not.toHaveBeenCalled();
+      expect(mailerMock.send).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('createByAdmin', () => {
+    it('deberia crear una cuenta activa de estudiante, generar su perfil publico y enviar el correo de bienvenida', async () => {
+      const dto = {
+        firstName: 'Alumno',
+        lastName: 'Nuevo',
+        email: '  Alumno.Nuevo@UTN.edu.ar ',
+        roles: [UserRole.STUDENT],
+      };
+      const createdEntity = makeUserEntity({
+        firstName: dto.firstName,
+        lastName: dto.lastName,
+        email: 'alumno.nuevo@utn.edu.ar',
+        password: 'hashed-random-password',
+        roles: [UserRole.STUDENT],
+        status: UserStatus.ACTIVE,
+      });
+
+      userRepoMock.existsBy.mockResolvedValue(false);
+      passwordHasherMock.hash.mockResolvedValue('hashed-random-password');
+      userRepoMock.create.mockReturnValue(createdEntity);
+      userRepoMock.save.mockResolvedValue(createdEntity);
+      profilesServiceMock.createDefault.mockResolvedValue(undefined);
+      mailerMock.send.mockResolvedValue(undefined);
+
+      const result = await service.createByAdmin(dto);
+
+      expect(userRepoMock.existsBy).toHaveBeenCalledWith({
+        email: 'alumno.nuevo@utn.edu.ar',
+      });
+      expect(passwordHasherMock.hash).toHaveBeenCalledWith(
+        expect.stringMatching(/\S+/),
+      );
+      expect(userRepoMock.create).toHaveBeenCalledWith({
+        firstName: dto.firstName,
+        lastName: dto.lastName,
+        email: 'alumno.nuevo@utn.edu.ar',
+        password: 'hashed-random-password',
+        roles: [UserRole.STUDENT],
+        status: UserStatus.ACTIVE,
+      });
+      expect(profilesServiceMock.createDefault).toHaveBeenCalledWith(
+        createdEntity.id,
+        true,
+      );
+      expect(mailerMock.send).toHaveBeenCalledWith(AccountCreatedMail, {
+        to: 'alumno.nuevo@utn.edu.ar',
+        data: {
+          firstName: dto.firstName,
+          roles: [UserRole.STUDENT],
+          setupPasswordUrl:
+            'http://localhost:3000/recuperar-contrasena?email=alumno.nuevo%40utn.edu.ar',
+        },
+      });
+      expect(result).toEqual({
+        id: createdEntity.id,
+        firstName: createdEntity.firstName,
+        lastName: createdEntity.lastName,
+        email: 'alumno.nuevo@utn.edu.ar',
+        roles: [UserRole.STUDENT],
+        status: UserStatus.ACTIVE,
+        createdAt: createdEntity.createdAt,
+        updatedAt: createdEntity.updatedAt,
+      });
+      expect(result).not.toHaveProperty('password');
+    });
+
+    it('deberia deduplicar roles, crear un perfil privado si no es estudiante y normalizar la url de configuracion', async () => {
+      const dto = {
+        firstName: 'Docente',
+        lastName: 'Nuevo',
+        email: 'docente.nuevo@utn.edu.ar',
+        roles: [UserRole.PROFESSOR, UserRole.PROFESSOR],
+      };
+      const createdEntity = makeUserEntity({
+        firstName: dto.firstName,
+        lastName: dto.lastName,
+        email: dto.email,
+        password: 'hashed-random-password',
+        roles: [UserRole.PROFESSOR],
+        status: UserStatus.ACTIVE,
+      });
+
+      userRepoMock.existsBy.mockResolvedValue(false);
+      passwordHasherMock.hash.mockResolvedValue('hashed-random-password');
+      userRepoMock.create.mockReturnValue(createdEntity);
+      userRepoMock.save.mockResolvedValue(createdEntity);
+      profilesServiceMock.createDefault.mockResolvedValue(undefined);
+      mailerMock.send.mockResolvedValue(undefined);
+      configServiceMock.get.mockReturnValue('https://tup.utn.edu.ar/');
+
+      const result = await service.createByAdmin(dto);
+
+      expect(userRepoMock.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          roles: [UserRole.PROFESSOR],
+          status: UserStatus.ACTIVE,
+        }),
+      );
+      expect(profilesServiceMock.createDefault).toHaveBeenCalledWith(
+        createdEntity.id,
+        false,
+      );
+      expect(mailerMock.send).toHaveBeenCalledWith(AccountCreatedMail, {
+        to: 'docente.nuevo@utn.edu.ar',
+        data: {
+          firstName: dto.firstName,
+          roles: [UserRole.PROFESSOR],
+          setupPasswordUrl:
+            'https://tup.utn.edu.ar/recuperar-contrasena?email=docente.nuevo%40utn.edu.ar',
+        },
+      });
+      expect(result.roles).toEqual([UserRole.PROFESSOR]);
+    });
+
+    it('deberia rechazar el alta administrativa si el email ya esta registrado', async () => {
+      const dto = {
+        firstName: 'Alumno',
+        lastName: 'Nuevo',
+        email: 'alumno.nuevo@utn.edu.ar',
+        roles: [UserRole.ADMIN],
+      };
+      userRepoMock.existsBy.mockResolvedValue(true);
+
+      await expect(service.createByAdmin(dto)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(passwordHasherMock.hash).not.toHaveBeenCalled();
+      expect(userRepoMock.create).not.toHaveBeenCalled();
+      expect(userRepoMock.save).not.toHaveBeenCalled();
+      expect(profilesServiceMock.createDefault).not.toHaveBeenCalled();
+      expect(mailerMock.send).not.toHaveBeenCalled();
+    });
+
+    it('deberia completar el alta administrativa aunque falle el envio del correo de bienvenida', async () => {
+      const dto = {
+        firstName: 'Alumno',
+        lastName: 'Nuevo',
+        email: 'alumno.nuevo@utn.edu.ar',
+        roles: [UserRole.ADMIN],
+      };
+      const createdEntity = makeUserEntity({
+        firstName: dto.firstName,
+        lastName: dto.lastName,
+        email: dto.email,
+        password: 'hashed-random-password',
+        roles: [UserRole.ADMIN],
+        status: UserStatus.ACTIVE,
+      });
+      const loggerErrorSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+
+      userRepoMock.existsBy.mockResolvedValue(false);
+      passwordHasherMock.hash.mockResolvedValue('hashed-random-password');
+      userRepoMock.create.mockReturnValue(createdEntity);
+      userRepoMock.save.mockResolvedValue(createdEntity);
+      profilesServiceMock.createDefault.mockResolvedValue(undefined);
+      mailerMock.send.mockRejectedValue(new Error('SMTP caido'));
+
+      const result = await service.createByAdmin(dto);
+
+      expect(result.status).toBe(UserStatus.ACTIVE);
+      expect(userRepoMock.save).toHaveBeenCalledTimes(1);
+      expect(loggerErrorSpy).toHaveBeenCalledTimes(1);
+      loggerErrorSpy.mockRestore();
     });
   });
 

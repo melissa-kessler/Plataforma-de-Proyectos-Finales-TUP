@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { Public } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
+import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ApproveUserDto } from './dto/approve-user.dto';
 import { UpdateUserRolesDto } from './dto/update-user-roles.dto';
@@ -40,6 +41,13 @@ export class UsersController {
   @Can(UserPolicy, 'viewAll')
   findAll(@Query() pagination: PaginationDto) {
     return this.usersService.findAll(pagination);
+  }
+
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  @Can(UserPolicy, 'create')
+  create(@Body() createUserDto: CreateUserDto) {
+    return this.usersService.createByAdmin(createUserDto);
   }
 
   @Get('pending')

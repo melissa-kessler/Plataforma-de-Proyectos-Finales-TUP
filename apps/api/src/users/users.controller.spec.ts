@@ -20,6 +20,7 @@ describe('UsersController', () => {
   let controller: UsersController;
 
   const usersServiceMock = {
+    createByAdmin: jest.fn(),
     findPublicStudents: jest.fn(),
     findPublicStudentById: jest.fn(),
     findAll: jest.fn(),
@@ -47,6 +48,25 @@ describe('UsersController', () => {
     }).compile();
 
     controller = module.get<UsersController>(UsersController);
+  });
+
+  it('deberia delegar el alta administrativa de una cuenta al servicio', async () => {
+    const dto = {
+      firstName: 'Nuevo',
+      lastName: 'Docente',
+      email: 'docente@utn.edu.ar',
+      roles: [UserRole.PROFESSOR],
+    };
+    const created = makeSafeUser({
+      ...dto,
+      status: UserStatus.ACTIVE,
+    });
+    usersServiceMock.createByAdmin.mockResolvedValue(created);
+
+    const result = await controller.create(dto);
+
+    expect(usersServiceMock.createByAdmin).toHaveBeenCalledWith(dto);
+    expect(result).toEqual(created);
   });
 
   it('deberia delegar el listado de usuarios con paginacion', async () => {

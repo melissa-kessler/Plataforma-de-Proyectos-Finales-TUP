@@ -11,15 +11,8 @@ export class CredentialsService {
     private readonly passwordHasher: PasswordHasher,
   ) {}
 
-  async register(signUpDto: SignUpDto) {
-    const { password, ...userData } = signUpDto;
-
-    const passwordHash = await this.passwordHasher.hash(password);
-
-    return this.usersService.create({
-      ...userData,
-      password: passwordHash,
-    });
+  register(signUpDto: SignUpDto) {
+    return this.usersService.create(signUpDto);
   }
 
   async verify(email: string, password: string) {

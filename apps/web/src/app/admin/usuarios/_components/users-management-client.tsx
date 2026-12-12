@@ -31,6 +31,7 @@ import type {
   UserRole,
   UserStatus,
 } from "@/lib/users/types";
+import { CreateUserForm } from "./create-user-form";
 
 type RoleFilter = "all" | UserRole;
 
@@ -127,6 +128,7 @@ export function UsersManagementClient({
     role: UserRole;
   } | null>(null);
   const [rejectTarget, setRejectTarget] = useState<SafeUser | null>(null);
+  const [isCreatingUser, setIsCreatingUser] = useState(false);
 
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -514,10 +516,21 @@ export function UsersManagementClient({
           Gestión de usuarios
         </h1>
         <p className="text-lg text-ink-muted">
-          Aprobá o rechazá solicitudes de registro, actualizá roles y habilitá
-          o suspendé cuentas de la plataforma.
+          Aprobá o rechazá solicitudes de registro, creá cuentas
+          institucionales, asigná roles y habilitá o suspendé usuarios.
         </p>
-        {/* TODO: agregar botón "+ Crear cuenta" cuando exista un endpoint de alta administrativa. */}
+        <div className="pt-2">
+          <Button
+            type="button"
+            disabled={isCreatingUser}
+            onClick={() => {
+              setFeedback(null);
+              setIsCreatingUser(true);
+            }}
+          >
+            + Crear cuenta
+          </Button>
+        </div>
       </header>
 
       {feedback && (
@@ -528,6 +541,20 @@ export function UsersManagementClient({
         >
           {feedback.message}
         </Alert>
+      )}
+
+      {isCreatingUser && (
+        <CreateUserForm
+          onCancel={() => setIsCreatingUser(false)}
+          onCreated={(createdUser) => {
+            setIsCreatingUser(false);
+            setFeedback({
+              tone: "success",
+              message: `Se creó la cuenta de ${getFullName(createdUser)} y se envió el correo de bienvenida para configurar su contraseña.`,
+            });
+            router.refresh();
+          }}
+        />
       )}
 
       {/* Solicitudes pendientes */}
