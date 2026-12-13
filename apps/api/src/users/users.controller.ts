@@ -14,6 +14,7 @@ import { Public } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ApproveUserDto } from './dto/approve-user.dto';
+import { UpdateUserRolesDto } from './dto/update-user-roles.dto';
 import { UserPolicy } from './user.policy';
 import { UsersService } from './users.service';
 import { param } from '../common/param';
@@ -50,7 +51,7 @@ export class UsersController {
   @Get(':id')
   @Can(UserPolicy, 'view', param('id'))
   findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.usersService.findOneOrFail(id);
+    return this.usersService.findOneWithProfile(id);
   }
 
   @Patch(':id')
@@ -62,6 +63,15 @@ export class UsersController {
     return this.usersService.update(id, updateUserDto);
   }
 
+  @Patch(':id/roles')
+  @Can(UserPolicy, 'updateRoles', param('id'))
+  updateRoles(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() updateUserRolesDto: UpdateUserRolesDto,
+  ) {
+    return this.usersService.updateRoles(id, updateUserRolesDto);
+  }
+
   @Post(':id/approve')
   @HttpCode(HttpStatus.OK)
   @Can(UserPolicy, 'approve')
@@ -70,6 +80,13 @@ export class UsersController {
     @Body() approveUserDto?: ApproveUserDto,
   ) {
     return this.usersService.approve(id, approveUserDto);
+  }
+
+  @Post(':id/reject')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Can(UserPolicy, 'reject')
+  reject(@Param('id', ParseUUIDPipe) id: string) {
+    return this.usersService.reject(id);
   }
 
   @Post(':id/reactivate')

@@ -1,30 +1,42 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ArrayContains, Repository } from 'typeorm';
+import { ArrayContains, Not, Repository } from 'typeorm';
 import { TokenService } from '@nestjs/authentication';
+import { Mailer } from '@nestjs/mail';
 import {
   type PublicStudent,
   type SafeUser,
+  type SafeUserWithProfile,
   User,
   UserRole,
   UserStatus,
 } from './entities/user.entity';
 import type { CreateUserDto } from './dto/create-user.dto';
 import type { UpdateUserDto } from './dto/update-user.dto';
+import type { UpdateUserRolesDto } from './dto/update-user-roles.dto';
 import type { PaginationDto } from '../common/dto/pagination.dto';
 import type { ApproveUserDto } from './dto/approve-user.dto';
 import { paginate, type PaginatedResult } from '../common/pagination';
+import { ProfilesService } from '../profiles/profiles.service';
+import { AccountApprovedMail } from './mails/account-approved.mail';
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
     private readonly tokenService: TokenService,
+    private readonly profilesService: ProfilesService,
+    private readonly mailer: Mailer,
+    private readonly configService: ConfigService,
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<SafeUser> {
@@ -48,6 +60,7 @@ export class UsersService {
     const { skip, take } = pagination;
 
     const [data, total] = await this.usersRepository.findAndCount({
+      where: { status: Not(UserStatus.PENDING) },
       skip,
       take,
       order: { createdAt: 'DESC', id: 'ASC' },
@@ -129,6 +142,22 @@ export class UsersService {
     return user;
   }
 
+  async findOneWithProfile(id: string): Promise<SafeUserWithProfile> {
+    const user = await this.usersRepository.findOne({
+      where: { id },
+      relations: { profile: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException(`Usuario con id ${id} no encontrado`);
+    }
+
+    return {
+      ...user,
+      profile: user.profile ?? null,
+    };
+  }
+
   findCredentials(email: string): Promise<User | null> {
     return this.usersRepository
       .createQueryBuilder('user')
@@ -189,7 +218,68 @@ export class UsersService {
       user.roles = approveUserDto.roles;
     }
 
-    return this.usersRepository.save(user);
+    const saved = await this.usersRepository.save(user);
+    const isPublic = saved.roles.includes(UserRole.STUDENT);
+
+    await this.profilesService.createDefault(saved.id, isPublic);
+
+    const frontendUrl = this.configService
+      .get<string>('FRONTEND_URL', 'http://localhost:3000')
+      .replace(/\/+$/, '');
+    const loginUrl = `${frontendUrl}/login`;
+
+    try {
+      await this.mailer.send(AccountApprovedMail, {
+        to: saved.email,
+        data: {
+          firstName: saved.firstName,
+          loginUrl,
+        },
+      });
+    } catch (error) {
+      this.logger.error(
+        `No se pudo enviar el correo de aprobación a ${saved.email}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+
+    return saved;
+  }
+
+  async reject(id: string): Promise<void> {
+    const user = await this.findOneOrFail(id);
+
+    if (user.status !== UserStatus.PENDING) {
+      throw new ConflictException(
+        `El usuario con id ${id} no está pendiente de aprobación`,
+      );
+    }
+
+    await this.usersRepository.delete(user.id);
+  }
+
+  async updateRoles(
+    id: string,
+    updateUserRolesDto: UpdateUserRolesDto,
+  ): Promise<SafeUser> {
+    const user = await this.findOneOrFail(id);
+
+    if (user.status === UserStatus.PENDING) {
+      throw new ConflictException(
+        `No se pueden cambiar los roles de un usuario pendiente de aprobación`,
+      );
+    }
+
+    user.roles = updateUserRolesDto.roles;
+    const saved = await this.usersRepository.save(user);
+
+    if (saved.roles.includes(UserRole.STUDENT)) {
+      await this.profilesService.createDefault(saved.id, true);
+    }
+
+    await this.tokenService.revokeAll(saved.id);
+
+    return saved;
   }
 
   async reactivate(id: string): Promise<SafeUser> {
