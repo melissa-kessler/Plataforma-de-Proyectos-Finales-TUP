@@ -79,3 +79,27 @@ export const getMyProjects = cache(async (): Promise<StudentProjectItem[]> => {
         status: STATUS_MAP[item.status],
     }));
 });
+
+/** Detalle de un proyecto del alumno con todo el historial. Si no es suyo o no existe → página 404. */
+export const getMyProjectDetail = cache(async (id: string): Promise<ReviewDetail> => {
+    await requireRole(["student"]);
+
+    let detail: ApiDetail;
+    try {
+        detail = await apiFetch<ApiDetail>(`/api/reviews/mine/${id}`);
+    } catch (err) {
+        if (err instanceof ApiError && (err.status === 404 || err.status === 400)) {
+            notFound();
+        }
+        throw err;
+    }
+
+    return {
+        ...detail,
+        status: STATUS_MAP[detail.status],
+        history: detail.history.map((item) => ({
+            ...item,
+            decision: STATUS_MAP[item.decision],
+        })),
+    };
+});
