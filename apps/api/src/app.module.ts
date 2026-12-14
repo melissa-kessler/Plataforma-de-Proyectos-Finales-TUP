@@ -10,6 +10,11 @@ import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { SeedModule } from './seed/seed.module';
 import { AppMailModule } from './mail/mail.module';
+import { ProjectsModule } from './projects/projects.module';
+import { PublicationStatusesModule } from './publication-statuses/publication-statuses.module';
+import { CategoriesModule } from './categories/categories.module';
+import { TechnologiesModule } from './technologies/technologies.module';
+import { MultimediaModule } from './multimedia/multimedia.module';
 import { ProfilesModule } from './profiles/profiles.module';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -64,6 +69,11 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     SeedModule,
     AppMailModule,
+    ProjectsModule,
+    PublicationStatusesModule,
+    CategoriesModule,
+    TechnologiesModule,
+    MultimediaModule,
     ProfilesModule,
   ],
   controllers: [AppController],
