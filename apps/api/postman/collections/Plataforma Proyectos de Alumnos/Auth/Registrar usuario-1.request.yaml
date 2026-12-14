@@ -6,11 +6,11 @@ body:
   type: json
   content: "{\r
 
-    \    \"firstName\": \"Lucia\",\r
+    \    \"firstName\": \"Usuario\",\r
 
-    \    \"lastName\": \"Caminos\",\r
+    \    \"lastName\": \"de Postman\",\r
 
-    \    \"email\": \"lucia.caminos@example.com\",\r
+    \    \"email\": \"usuario.de.postman@example.com\",\r
 
     \    \"password\": \"87654321\"\r
 

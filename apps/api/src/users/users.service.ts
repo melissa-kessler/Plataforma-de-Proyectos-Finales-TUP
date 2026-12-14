@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import {
   ConflictException,
   Injectable,
@@ -7,7 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ArrayContains, Not, Repository } from 'typeorm';
-import { TokenService } from '@nestjs/authentication';
+import { PasswordHasher, TokenService } from '@nestjs/authentication';
 import { Mailer } from '@nestjs/mail';
 import {
   type PublicStudent,
@@ -17,6 +18,7 @@ import {
   UserRole,
   UserStatus,
 } from './entities/user.entity';
+import type { SignUpDto } from '../auth/dto/sign-up.dto';
 import type { CreateUserDto } from './dto/create-user.dto';
 import type { UpdateUserDto } from './dto/update-user.dto';
 import type { UpdateUserRolesDto } from './dto/update-user-roles.dto';
@@ -25,6 +27,7 @@ import type { ApproveUserDto } from './dto/approve-user.dto';
 import { paginate, type PaginatedResult } from '../common/pagination';
 import { ProfilesService } from '../profiles/profiles.service';
 import { AccountApprovedMail } from './mails/account-approved.mail';
+import { AccountCreatedMail } from './mails/account-created.mail';
 
 @Injectable()
 export class UsersService {
@@ -34,13 +37,28 @@ export class UsersService {
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
     private readonly tokenService: TokenService,
+    private readonly passwordHasher: PasswordHasher,
     private readonly profilesService: ProfilesService,
     private readonly mailer: Mailer,
     private readonly configService: ConfigService,
   ) {}
 
-  async create(createUserDto: CreateUserDto): Promise<SafeUser> {
-    const email = createUserDto.email.trim().toLowerCase();
+  private getFrontendUrl(): string {
+    return this.configService
+      .get<string>('FRONTEND_URL', 'http://localhost:3000')
+      .replace(/\/+$/, '');
+  }
+
+  private async createAccount(params: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    password: string;
+    roles: UserRole[];
+    status: UserStatus;
+    createProfile: boolean;
+  }): Promise<SafeUser> {
+    const email = params.email.trim().toLowerCase();
 
     const exists = await this.usersRepository.existsBy({ email });
 
@@ -48,10 +66,71 @@ export class UsersService {
       throw new ConflictException(`El usuario con email ${email} ya existe`);
     }
 
-    const user = this.usersRepository.create({ ...createUserDto, email });
+    const passwordHash = await this.passwordHasher.hash(params.password);
+    const roles = Array.from(new Set(params.roles));
+
+    const user = this.usersRepository.create({
+      firstName: params.firstName,
+      lastName: params.lastName,
+      email,
+      password: passwordHash,
+      roles,
+      status: params.status,
+    });
 
     const saved = await this.usersRepository.save(user);
+
+    if (params.createProfile) {
+      const isPublic = saved.roles.includes(UserRole.STUDENT);
+      await this.profilesService.createDefault(saved.id, isPublic);
+    }
+
     const { password: _, ...safeUser } = saved;
+
+    return safeUser;
+  }
+
+  async create(signUpDto: SignUpDto): Promise<SafeUser> {
+    return this.createAccount({
+      firstName: signUpDto.firstName,
+      lastName: signUpDto.lastName,
+      email: signUpDto.email,
+      password: signUpDto.password,
+      roles: [UserRole.STUDENT],
+      status: UserStatus.PENDING,
+      createProfile: false,
+    });
+  }
+
+  async createByAdmin(createUserDto: CreateUserDto): Promise<SafeUser> {
+    const temporaryPassword = randomBytes(32).toString('base64url');
+    const safeUser = await this.createAccount({
+      firstName: createUserDto.firstName,
+      lastName: createUserDto.lastName,
+      email: createUserDto.email,
+      password: temporaryPassword,
+      roles: createUserDto.roles,
+      status: UserStatus.ACTIVE,
+      createProfile: true,
+    });
+
+    const setupPasswordUrl = `${this.getFrontendUrl()}/recuperar-contrasena?email=${encodeURIComponent(safeUser.email)}`;
+
+    try {
+      await this.mailer.send(AccountCreatedMail, {
+        to: safeUser.email,
+        data: {
+          firstName: safeUser.firstName,
+          roles: safeUser.roles,
+          setupPasswordUrl,
+        },
+      });
+    } catch (error) {
+      this.logger.error(
+        `No se pudo enviar el correo de bienvenida a ${safeUser.email}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
 
     return safeUser;
   }
@@ -223,10 +302,7 @@ export class UsersService {
 
     await this.profilesService.createDefault(saved.id, isPublic);
 
-    const frontendUrl = this.configService
-      .get<string>('FRONTEND_URL', 'http://localhost:3000')
-      .replace(/\/+$/, '');
-    const loginUrl = `${frontendUrl}/login`;
+    const loginUrl = `${this.getFrontendUrl()}/login`;
 
     try {
       await this.mailer.send(AccountApprovedMail, {

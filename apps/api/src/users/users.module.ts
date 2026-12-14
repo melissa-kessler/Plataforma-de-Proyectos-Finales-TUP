@@ -6,11 +6,17 @@ import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { ProfilesModule } from '../profiles/profiles.module';
 import { AccountApprovedMail } from './mails/account-approved.mail';
+import { AccountCreatedMail } from './mails/account-created.mail';
 
 @Module({
   imports: [TypeOrmModule.forFeature([User]), ProfilesModule],
   controllers: [UsersController],
-  providers: [UsersService, UserPolicy, AccountApprovedMail],
+  providers: [
+    UsersService,
+    UserPolicy,
+    AccountApprovedMail,
+    AccountCreatedMail,
+  ],
   exports: [UsersService],
 })
 export class UsersModule {}

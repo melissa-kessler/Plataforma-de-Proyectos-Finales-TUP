@@ -24,6 +24,7 @@ describe('UserPolicy', () => {
     it.each([
       'viewAll',
       'viewPending',
+      'create',
       'approve',
       'reject',
       'reactivate',
@@ -105,6 +106,25 @@ describe('UserPolicy', () => {
 
     it('deberia no permitir a un usuario no autenticado listar usuarios pendientes', () => {
       const result = policy.viewPending(null);
+      expect(result).toBe(false);
+    });
+  });
+
+  describe('create', () => {
+    it('deberia no permitir a un student crear cuentas', () => {
+      const student = makeUser({ roles: [UserRole.STUDENT] });
+      const result = policy.create(student);
+      expect(result).toBe(false);
+    });
+
+    it('deberia no permitir a un professor crear cuentas', () => {
+      const professor = makeUser({ roles: [UserRole.PROFESSOR] });
+      const result = policy.create(professor);
+      expect(result).toBe(false);
+    });
+
+    it('deberia no permitir a un usuario no autenticado crear cuentas', () => {
+      const result = policy.create(null);
       expect(result).toBe(false);
     });
   });

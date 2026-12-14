@@ -24,6 +24,10 @@ export class UserPolicy implements PolicyBefore<SafeUser, Ability<UserPolicy>> {
     return false;
   }
 
+  create(_user: SafeUser | null) {
+    return false;
+  }
+
   approve(_user: SafeUser | null) {
     return false;
   }

@@ -66,7 +66,7 @@ describe('CredentialsService', () => {
   });
 
   describe('register', () => {
-    it('deberia hashear la contraseña y crear el usuario con el hash', async () => {
+    it('deberia delegar el registro publico en el servicio de usuarios sin volver a hashear la contraseña', async () => {
       const dto: SignUpDto = {
         firstName: 'Nuevo',
         lastName: 'Alumno',
@@ -80,18 +80,12 @@ describe('CredentialsService', () => {
         status: UserStatus.PENDING,
       });
 
-      passwordHasherMock.hash.mockResolvedValue('hashed-password');
       usersServiceMock.create.mockResolvedValue(createdUser);
 
       const result = await service.register(dto);
 
-      expect(passwordHasherMock.hash).toHaveBeenCalledWith(dto.password);
-      expect(usersServiceMock.create).toHaveBeenCalledWith({
-        firstName: dto.firstName,
-        lastName: dto.lastName,
-        email: dto.email,
-        password: 'hashed-password',
-      });
+      expect(passwordHasherMock.hash).not.toHaveBeenCalled();
+      expect(usersServiceMock.create).toHaveBeenCalledWith(dto);
       expect(result).toEqual(createdUser);
     });
 
@@ -103,13 +97,12 @@ describe('CredentialsService', () => {
         password: 'Password123!',
       };
 
-      passwordHasherMock.hash.mockResolvedValue('hashed-password');
       usersServiceMock.create.mockRejectedValue(
         new ConflictException('Email duplicado'),
       );
 
       await expect(service.register(dto)).rejects.toThrow(ConflictException);
-      expect(passwordHasherMock.hash).toHaveBeenCalledWith(dto.password);
+      expect(passwordHasherMock.hash).not.toHaveBeenCalled();
       expect(usersServiceMock.create).toHaveBeenCalledTimes(1);
     });
   });
