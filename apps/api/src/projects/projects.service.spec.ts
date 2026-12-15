@@ -220,7 +220,25 @@ describe('ProjectsService', () => {
 
   describe('findPublicById', () => {
     it('debería devolver el detalle del proyecto con medios ordenados', async () => {
-      repository.findOne.mockResolvedValue(buildProject());
+      repository.findOne.mockResolvedValue(
+        buildProject({
+          members: [
+            {
+              id: 'user-1',
+              firstName: 'Ana',
+              lastName: 'Pérez',
+              profile: { isPublic: true },
+            },
+            {
+              id: 'user-2',
+              firstName: 'Luis',
+              lastName: 'Gómez',
+              profile: null,
+            },
+          ],
+          reviewer: { firstName: 'María', lastName: 'López' },
+        }),
+      );
 
       const result = await service.findPublicById(1);
 
@@ -230,13 +248,32 @@ describe('ProjectsService', () => {
           isPublic: true,
           publicationStatus: { name: PublicationStatusName.APPROVED },
         },
-        relations: RELATIONS,
+        relations: {
+          ...RELATIONS,
+          reviewer: true,
+          members: { profile: true },
+        },
       });
       expect(result).toEqual({
         ...expectedCard,
         demoUrl: 'https://demo.test',
         repositoryUrl: 'https://repo.test',
         media: [{ url: 'portada.png' }, { url: 'segunda.png' }],
+        members: [
+          {
+            userId: 'user-1',
+            firstName: 'Ana',
+            lastName: 'Pérez',
+            profileIsPublic: true,
+          },
+          {
+            userId: 'user-2',
+            firstName: 'Luis',
+            lastName: 'Gómez',
+            profileIsPublic: false,
+          },
+        ],
+        reviewer: { firstName: 'María', lastName: 'López' },
       });
     });
 
