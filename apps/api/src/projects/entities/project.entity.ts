@@ -67,6 +67,9 @@ export class Project {
   @Column({ name: 'review_comments', type: 'text', nullable: true })
   reviewComments: string | null;
 
+  @Column({ name: 'authorship_accepted_at', type: 'timestamptz', nullable: true })
+  authorshipAcceptedAt: Date | null;
+
   @ManyToMany(() => Technology, { onDelete: 'CASCADE' })
   @JoinTable({
     name: 'project_technologies',
