@@ -12,6 +12,7 @@ import {
   ProfilesService,
   type MyProfile,
   type PublicProfile,
+  type PublicProfileDetail,
 } from './profiles.service';
 import { FindProfilesQueryDto } from './dto/find-profiles-query.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
@@ -49,7 +50,7 @@ export class ProfilesController {
   @Get(':userId')
   findPublicByUserId(
     @Param('userId', ParseUUIDPipe) userId: string,
-  ): Promise<PublicProfile> {
+  ): Promise<PublicProfileDetail> {
     return this.profilesService.findPublicByUserId(userId);
   }
 }

@@ -148,6 +148,29 @@ export class ProjectsService {
     return projects.map((project) => this.toPublicCard(project));
   }
 
+  async findPublicApprovedByMemberId(
+    userId: string,
+  ): Promise<PublicProjectCard[]> {
+    const projects = await this.projectsRepository
+      .createQueryBuilder('project')
+      .innerJoin('project.members', 'member', 'member.id = :userId', {
+        userId,
+      })
+      .innerJoin('project.publicationStatus', 'status')
+      .leftJoinAndSelect('project.category', 'category')
+      .leftJoinAndSelect('project.technologies', 'technologies')
+      .leftJoinAndSelect('project.multimedia', 'multimedia')
+      .where('status.name = :approved', {
+        approved: PublicationStatusName.APPROVED,
+      })
+      .andWhere('project.isPublic = true')
+      .orderBy('project.year', 'DESC')
+      .addOrderBy('project.id', 'DESC')
+      .getMany();
+
+    return projects.map((project) => this.toPublicCard(project));
+  }
+
   async findPublicYears(): Promise<number[]> {
     const rows = await this.projectsRepository
       .createQueryBuilder('project')

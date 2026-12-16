@@ -1,6 +1,10 @@
 import "server-only";
 import { apiFetch, ApiError } from "@/lib/api/server-client";
-import type { MyProfile, PaginatedProfiles, PublicProfile } from "./types";
+import type {
+    MyProfile,
+    PaginatedProfiles,
+    PublicProfileDetail,
+} from "./types";
 
 export async function getPublicProfiles(params?: {
     page?: number;
@@ -20,9 +24,9 @@ export async function getPublicProfiles(params?: {
 
 export async function getPublicProfileById(
     userId: string,
-): Promise<PublicProfile | null> {
+): Promise<PublicProfileDetail | null> {
     try {
-        return await apiFetch<PublicProfile>(`/api/profiles/${userId}`, {
+        return await apiFetch<PublicProfileDetail>(`/api/profiles/${userId}`, {
             auth: false,
         });
     } catch (err) {

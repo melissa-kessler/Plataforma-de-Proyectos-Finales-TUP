@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { AppLink, Chip } from "@/components";
+import { Avatar, Button, Chip, Container, Hero } from "@/components";
 import { ROUTES } from "@/constants";
 import { getPublicProfileById } from "@/lib/profiles/api";
+import { ProfileProjectsSection } from "../../_components/ProfileProjectsSection";
 
 type PageProps = {
     params: Promise<{ userId: string }>;
@@ -18,8 +19,6 @@ async function StudentProfileContent({ params }: PageProps) {
     }
 
     const fullName = `${profile.firstName} ${profile.lastName}`.trim();
-    const initials =
-        `${profile.firstName.charAt(0)}${profile.lastName.charAt(0)}`.toUpperCase();
 
     const links = [
         { label: "GitHub", href: profile.githubUrl },
@@ -31,77 +30,49 @@ async function StudentProfileContent({ params }: PageProps) {
 
     return (
         <div className="w-full">
-            {/* Hero superior */}
-            <section className="w-full bg-hero text-white">
-                <div className="mx-auto max-w-wrap px-4 py-8 md:py-10">
-                    <nav
-                        aria-label="Breadcrumb"
-                        className="mb-6 flex items-center gap-2 text-xs font-medium text-white/80"
-                    >
-                        <AppLink
-                            href={ROUTES.home}
-                            className="hover:text-white hover:underline"
-                        >
-                            Inicio
-                        </AppLink>
-                        <span aria-hidden="true">›</span>
-                        <AppLink
-                            href={ROUTES.students}
-                            className="hover:text-white hover:underline"
-                        >
-                            Estudiantes
-                        </AppLink>
-                        <span aria-hidden="true">›</span>
-                        <span className="font-semibold text-white">
-                            {fullName}
-                        </span>
-                    </nav>
-
-                    <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-                        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-                            {profile.avatarUrl ? (
-                                <Image
-                                    src={profile.avatarUrl}
-                                    alt={fullName}
-                                    width={96}
-                                    height={96}
-                                    unoptimized
-                                    className="h-24 w-24 shrink-0 rounded-full object-cover ring-4 ring-white/25"
-                                />
-                            ) : (
-                                <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-white text-3xl font-bold text-brand ring-4 ring-white/25">
-                                    {initials}
-                                </div>
-                            )}
-
-                            <div className="flex flex-col gap-1.5">
-                                <h1 className="text-3xl font-bold tracking-[-0.5px] sm:text-4xl">
-                                    {fullName}
-                                </h1>
-                                {profile.position && (
-                                    <p className="max-w-xl text-base text-white/90">
-                                        {profile.position}
-                                    </p>
-                                )}
-                            </div>
+            <Hero
+                size="sm"
+                breadcrumb={[
+                    { label: "Inicio", href: ROUTES.home },
+                    { label: "Estudiantes", href: ROUTES.students },
+                    { label: fullName },
+                ]}
+                leading={
+                    profile.avatarUrl ? (
+                        <Image
+                            src={profile.avatarUrl}
+                            alt={fullName}
+                            width={96}
+                            height={96}
+                            unoptimized
+                            className="size-24 shrink-0 rounded-full object-cover ring-4 ring-white/25"
+                        />
+                    ) : (
+                        <Avatar
+                            name={fullName}
+                            tone="white"
+                            className="size-24 text-3xl ring-4"
+                        />
+                    )
+                }
+                title={fullName}
+                description={profile.position ?? undefined}
+                aside={
+                    profile.publicEmail ? (
+                        <div className="flex md:justify-end">
+                            <Button
+                                href={`mailto:${profile.publicEmail}`}
+                                variant="white"
+                                size="sm"
+                            >
+                                Contactar
+                            </Button>
                         </div>
+                    ) : undefined
+                }
+            />
 
-                        {profile.publicEmail && (
-                            <div className="shrink-0">
-                                <a
-                                    href={`mailto:${profile.publicEmail}`}
-                                    className="inline-flex items-center justify-center rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-ink transition-opacity hover:opacity-90"
-                                >
-                                    Contactar
-                                </a>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </section>
-
-            {/* Cuerpo principal */}
-            <div className="mx-auto max-w-wrap px-4 py-8 md:py-10">
+            <Container className="py-8 md:py-10">
                 <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[300px_1fr]">
                     <aside className="flex flex-col gap-5">
                         <section className="rounded-card border border-line bg-white p-6">
@@ -171,10 +142,16 @@ async function StudentProfileContent({ params }: PageProps) {
                         </section>
                     </aside>
 
-                    {/* Espacio reservado para Proyectos aprobados */}
-                    <div className="min-w-0" />
+                    <div className="min-w-0">
+                        <ProfileProjectsSection
+                            projects={profile.projects ?? []}
+                            emptyTitle="Sin proyectos públicos todavía"
+                            emptyDescription="Este estudiante todavía no tiene proyectos finales aprobados y publicados en el catálogo."
+                            showTalentCta
+                        />
+                    </div>
                 </div>
-            </div>
+            </Container>
         </div>
     );
 }
@@ -183,27 +160,27 @@ function StudentProfileSkeleton() {
     return (
         <div className="w-full animate-pulse">
             <section className="w-full bg-hero">
-                <div className="mx-auto max-w-wrap px-4 py-8 md:py-10">
-                    <div className="mb-6 h-3 w-44 rounded bg-white/25" />
-                    <div className="flex items-center gap-5">
-                        <div className="h-24 w-24 shrink-0 rounded-full bg-white/25" />
+                <Container className="pt-8 pb-11">
+                    <div className="mb-6 h-4 w-44 rounded bg-white/25" />
+                    <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+                        <div className="size-24 shrink-0 rounded-full bg-white/25" />
                         <div className="flex flex-col gap-2">
-                            <div className="h-8 w-56 rounded bg-white/25" />
+                            <div className="h-9 w-56 rounded bg-white/25" />
                             <div className="h-4 w-72 rounded bg-white/20" />
                         </div>
                     </div>
-                </div>
+                </Container>
             </section>
 
-            <div className="mx-auto max-w-wrap px-4 py-8 md:py-10">
+            <Container className="py-8 md:py-10">
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-[300px_1fr]">
                     <div className="flex flex-col gap-5">
                         <div className="h-36 rounded-card border border-line bg-white p-6" />
                         <div className="h-40 rounded-card border border-line bg-white p-6" />
                     </div>
-                    <div />
+                    <div className="h-56 rounded-card border border-line bg-white p-6" />
                 </div>
-            </div>
+            </Container>
         </div>
     );
 }
