@@ -21,6 +21,12 @@ const RELATIONS = {
   multimedia: true,
 } as const;
 
+const DETAIL_RELATIONS = {
+  ...RELATIONS,
+  reviewer: true,
+  members: { profile: true },
+};
+
 const escapeLike = (value: string): string => value.replace(/[\\%_]/g, '\\$&');
 
 @Injectable()
@@ -99,7 +105,7 @@ export class ProjectsService {
   async findPublicById(id: number) {
     const project = await this.projectsRepository.findOne({
       where: { id, ...PUBLIC_APPROVED },
-      relations: RELATIONS,
+      relations: DETAIL_RELATIONS,
     });
     if (!project) throw new NotFoundException('Project not found');
     return {
@@ -107,6 +113,18 @@ export class ProjectsService {
       demoUrl: project.demoUrl,
       repositoryUrl: project.repositoryUrl,
       media: this.sortedMedia(project).map(({ url }) => ({ url })),
+      members: project.members.map((u) => {
+        const isPublic = u.profile?.isPublic ?? false;
+        return {
+          userId: u.id,
+          firstName: u.firstName,
+          lastName: u.lastName,
+          profileIsPublic: isPublic,
+        };
+      }),
+      reviewer: project.reviewer
+        ? { firstName: project.reviewer.firstName, lastName: project.reviewer.lastName }
+        : null,
     };
   }
 

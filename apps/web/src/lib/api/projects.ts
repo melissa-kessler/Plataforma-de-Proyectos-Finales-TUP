@@ -1,4 +1,7 @@
 import type { ProjectSummary } from '@/components/features/projects/types';
+import { cache } from 'react';
+import { ROUTES } from '@/constants';
+import type { ProjectDetailData } from '@/components/features/projects/detail-types';
 
 const API_BASE_URL = `${
   process.env.API_INTERNAL_URL ??
@@ -162,3 +165,69 @@ export async function getLatestPublicProjects(): Promise<ProjectSummary[]> {
   const payload: PublicProjectCard[] = await res.json();
   return payload.map(mapPublicCardToProjectSummary);
 }
+
+/* ───────────── Detalle de un proyecto ───────────── */
+
+export interface PublicProjectMember {
+  userId: string;
+  firstName: string;
+  lastName: string;
+  profileIsPublic: boolean;
+}
+
+export interface PublicProjectDetailResponse extends PublicProjectCard {
+  demoUrl: string | null;
+  repositoryUrl: string | null;
+  media: { url: string }[];
+  members?: PublicProjectMember[];
+  reviewer?: { firstName: string; lastName: string } | null;
+}
+
+export function mapProjectDetail(
+  item: PublicProjectDetailResponse,
+): ProjectDetailData {
+  const urls =
+    item.media.length > 0
+      ? item.media.map((m) => m.url)
+      : item.coverUrl
+        ? [item.coverUrl]
+        : [];
+
+  return {
+    id: item.id,
+    title: item.title,
+    description: item.description,
+    year: item.year,
+    category: item.category?.name ?? null,
+    techs: item.technologies.map((t) => t.name),
+    images: urls.map((src, i) => ({
+      src,
+      alt: `Imagen ${i + 1} de ${item.title}`,
+    })),
+    demoUrl: item.demoUrl,
+    repoUrl: item.repositoryUrl,
+    team: (item.members ?? []).map((m) => ({
+      name: `${m.firstName} ${m.lastName}`.trim(),
+      // Enlace al perfil solo si el integrante hizo público su perfil.
+      profileHref: m.profileIsPublic ? ROUTES.student(m.userId) : undefined,
+    })),
+    tutor: item.reviewer
+      ? `${item.reviewer.firstName} ${item.reviewer.lastName}`.trim()
+      : null,
+  };
+}
+
+/** Devuelve null si no existe o no es público. `cache` evita pedirlo dos veces por request. */
+export const getPublicProject = cache(
+  async (id: string): Promise<ProjectDetailData | null> => {
+    if (!/^\d+$/.test(id)) return null;
+
+    const res = await fetch(`${API_BASE_URL}/projects/catalog/${id}`, {
+      cache: 'no-store',
+    });
+    if (res.status === 404 || res.status === 400) return null;
+    if (!res.ok) throw new Error(`Error al obtener el proyecto (${res.status})`);
+
+    return mapProjectDetail((await res.json()) as PublicProjectDetailResponse);
+  },
+);

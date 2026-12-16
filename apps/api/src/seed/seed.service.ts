@@ -68,7 +68,38 @@ export class SeedService {
         roles: [UserRole.STUDENT],
         status: UserStatus.ACTIVE,
       },
+      { 
+        firstName: 'Lucía',  
+        lastName: 'Fernández', 
+        email: 'lucia@utn.edu.ar',  
+        password, 
+        roles: [UserRole.STUDENT], 
+        status: UserStatus.ACTIVE 
+      },
+      { 
+        firstName: 'Martín', 
+        lastName: 'Gómez',     
+        email: 'martin@utn.edu.ar', 
+        password, 
+        roles: [UserRole.STUDENT], 
+        status: UserStatus.ACTIVE 
+      },
+      { 
+        firstName: 'Sofía',  
+        lastName: 'Ramírez',   
+        email: 'sofia@utn.edu.ar',  
+        password, 
+        roles: [UserRole.STUDENT], 
+        status: UserStatus.ACTIVE 
+      },
     ];
+
+    const PROFILE_DATA: Record<string, { isPublic: boolean }> = {
+      'alumno@utn.edu.ar': { isPublic: true },
+      'lucia@utn.edu.ar': { isPublic: true },
+      'martin@utn.edu.ar': { isPublic: false },
+      'sofia@utn.edu.ar': { isPublic: true, },
+    };
 
     const usersResult = await this.usersRepository
       .createQueryBuilder()
@@ -80,21 +111,18 @@ export class SeedService {
 
     const seededUsers = await this.usersRepository.find({
       where: { email: In(users.map((user) => user.email)) },
-      select: { id: true, roles: true },
+      select: { id: true, email: true, roles: true },
     });
 
-    const profiles = seededUsers.map((user) => ({
-      userId: user.id,
-      isPublic: user.roles.includes(UserRole.STUDENT),
-    }));
+    const profiles = seededUsers.map((user) => {
+      const data = PROFILE_DATA[user.email];
+      return {
+        userId: user.id,
+        isPublic: data?.isPublic ?? false,
+      };
+    });
 
-    const profilesResult = await this.profilesRepository
-      .createQueryBuilder()
-      .insert()
-      .into(Profile)
-      .values(profiles)
-      .orIgnore()
-      .execute();
+    const profilesResult = await this.profilesRepository.upsert(profiles, ['userId']);
 
     this.logger.log(
       `Seed completada (${usersResult.identifiers.filter(Boolean).length} usuarios y ${profilesResult.identifiers.filter(Boolean).length} perfiles insertados).`,
@@ -153,7 +181,21 @@ export class SeedService {
   private async seedProjects(): Promise<void> {
     const img = (seed: string) => `https://picsum.photos/seed/${seed}/800/600`;
 
-    const PROJECTS = [
+    type SeedProject = {
+      title: string;
+      description: string;
+      year: number;
+      category: string;
+      technologies: string[];
+      status: PublicationStatusName;
+      isPublic: boolean;
+      images: string[];
+      members: string[];
+      demoUrl?: string | null;
+      repositoryUrl?: string | null;
+    };
+
+    const PROJECTS: SeedProject[] = [
       {
         title: 'Sistema de turnos para clínica',
         description:
@@ -164,6 +206,9 @@ export class SeedService {
         status: PublicationStatusName.APPROVED,
         isPublic: true,
         images: [img('turnos1'), img('turnos2')],
+        members: ['alumno@utn.edu.ar', 'lucia@utn.edu.ar', 'martin@utn.edu.ar'],
+        demoUrl: 'https://facebook.com',
+        repositoryUrl: 'https://github.com',
       },
       {
         title: 'App de seguimiento de hábitos',
@@ -175,6 +220,8 @@ export class SeedService {
         status: PublicationStatusName.APPROVED,
         isPublic: true,
         images: [img('habitos1')],
+        members: ['alumno@utn.edu.ar'],
+        repositoryUrl: 'https://github.com',
       },
       {
         title: 'Gestor de inventario de escritorio',
@@ -186,6 +233,7 @@ export class SeedService {
         status: PublicationStatusName.APPROVED,
         isPublic: true,
         images: [img('inventario1'), img('inventario2'), img('inventario3')],
+        members: ['lucia@utn.edu.ar', 'sofia@utn.edu.ar'],
       },
       {
         title: 'Dashboard de datos abiertos',
@@ -197,6 +245,8 @@ export class SeedService {
         status: PublicationStatusName.APPROVED,
         isPublic: true,
         images: [],
+        members: ['sofia@utn.edu.ar', 'martin@utn.edu.ar'],
+        demoUrl: 'https://facebook.com',
       },
       {
         title: 'Proyecto aprobado pero privado',
@@ -207,6 +257,7 @@ export class SeedService {
         status: PublicationStatusName.APPROVED,
         isPublic: false,
         images: [],
+        members: ['alumno@utn.edu.ar'],
       },
       {
         title: 'Proyecto pendiente de revisión',
@@ -217,6 +268,8 @@ export class SeedService {
         status: PublicationStatusName.PENDING,
         isPublic: true,
         images: [],
+        members: ['alumno@utn.edu.ar'],
+        repositoryUrl: 'https://github.com',
       },
     ];
 
@@ -226,6 +279,15 @@ export class SeedService {
     const professor = await this.usersRepository.findOneByOrFail({
       email: 'docente@utn.edu.ar',
     });
+
+    const usersByEmail = new Map(
+      (await this.usersRepository.find()).map((u) => [u.email, u]),
+    );
+    const resolveMembers = (emails: string[]) =>
+      emails.flatMap((email) => {
+        const user = usersByEmail.get(email);
+        return user ? [user] : [];
+      });
 
     const statuses = new Map(
       (await this.statusRepository.find()).map((s) => [s.name, s]),
@@ -240,7 +302,18 @@ export class SeedService {
     let inserted = 0;
 
     for (const data of PROJECTS) {
-      if (await this.projectsRepository.existsBy({ title: data.title })) {
+
+      const existing = await this.projectsRepository.findOne({
+        where: { title: data.title },
+        relations: { members: true },
+      });
+      if (existing) {
+        existing.demoUrl = existing.demoUrl ?? data.demoUrl ?? null;
+        existing.repositoryUrl = existing.repositoryUrl ?? data.repositoryUrl ?? null;
+        if (existing.members.length === 0) {
+          existing.members = resolveMembers(data.members);
+        }
+        await this.projectsRepository.save(existing);
         continue;
       }
 
@@ -261,6 +334,10 @@ export class SeedService {
             const technology = technologies.get(name);
             return technology ? [technology] : [];
           }),
+          members: resolveMembers(data.members),
+          demoUrl: data.demoUrl ?? null,
+          repositoryUrl: data.repositoryUrl ?? null,
+          createdAt: now,
           submittedAt: now,
           reviewedAt: isPending ? null : now,
         }),
