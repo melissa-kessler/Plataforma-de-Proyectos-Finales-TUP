@@ -1,0 +1,113 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { Alert, SidebarItem, SidebarMenu } from "@/components";
+import { ADMIN_MENU, ROUTES } from "@/constants";
+import type { UserRole } from "@/lib/auth/types";
+import { formatAssignedRoles, resolvePrimaryUserRole } from "./roles";
+
+const ROLE_NOTE_BODY: Record<UserRole, string> = {
+  admin:
+    "Gestionás cuentas y roles, moderás el catálogo, configurás la plataforma y auditás los logs. Los dictámenes de proyectos los hace cada docente.",
+  professor:
+    "Revisás los proyectos finales que te asignan y emitís dictámenes académicos.",
+  student:
+    "Gestionás tu perfil público y, próximamente, la carga y seguimiento de tus proyectos finales.",
+};
+
+const ROLE_NOTE_TITLE: Record<UserRole, string> = {
+  admin: "Rol administrador.",
+  professor: "Rol docente.",
+  student: "Rol alumno.",
+};
+
+function DisabledSidebarItem({ label }: { label: string }) {
+  return (
+    <div inert className="opacity-55" title="Próximamente">
+      <SidebarItem label={label} />
+    </div>
+  );
+}
+
+export function DashboardSidebarClient({
+  roles,
+  pendingCount,
+}: {
+  roles: UserRole[];
+  pendingCount?: number;
+}) {
+  const pathname = usePathname();
+  const primaryRole = resolvePrimaryUserRole(roles);
+  const isAdmin = roles.includes("admin");
+  const isProfessor = roles.includes("professor");
+  const isStudent = roles.includes("student");
+
+  const isDashboardActive =
+    pathname === ROUTES.dashboard ||
+    pathname.startsWith(`${ROUTES.dashboard}/`);
+  const isUsersActive =
+    pathname === ROUTES.adminUsers ||
+    pathname.startsWith(`${ROUTES.adminUsers}/`);
+  const isProfileActive = pathname === ROUTES.profile;
+
+  const noteTitle =
+    roles.length > 1
+      ? `Roles: ${formatAssignedRoles(roles)}.`
+      : ROLE_NOTE_TITLE[primaryRole];
+
+  return (
+    <SidebarMenu label="Panel de navegación">
+      <SidebarItem
+        label="Resumen"
+        href={ROUTES.dashboard}
+        active={isDashboardActive}
+      />
+
+      {isAdmin &&
+        ADMIN_MENU.filter((item) => item !== "Resumen").map((item) => {
+          if (item === "Usuarios") {
+            return (
+              <SidebarItem
+                key={item}
+                label={item}
+                href={ROUTES.adminUsers}
+                active={isUsersActive}
+                badge={
+                  pendingCount !== undefined && pendingCount > 0
+                    ? pendingCount
+                    : undefined
+                }
+              />
+            );
+          }
+
+          return <DisabledSidebarItem key={item} label={item} />;
+        })}
+
+      {isProfessor && (
+        <>
+          <DisabledSidebarItem label="Proyectos asignados" />
+          <DisabledSidebarItem label="Estudiantes" />
+        </>
+      )}
+
+      {isStudent && (
+        <>
+          <SidebarItem
+            label="Mi perfil"
+            href={ROUTES.profile}
+            active={isProfileActive}
+          />
+          <DisabledSidebarItem label="Mis proyectos" />
+          <DisabledSidebarItem label="Cargar proyecto" />
+        </>
+      )}
+
+      {roles.length > 0 && (
+        <Alert tone="note" title={noteTitle} className="mt-5">
+          {ROLE_NOTE_BODY[primaryRole]}
+        </Alert>
+      )}
+    </SidebarMenu>
+  );
+}
