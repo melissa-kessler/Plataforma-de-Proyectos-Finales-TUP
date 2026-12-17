@@ -130,6 +130,9 @@ export class ProfilesService {
         { search: `%${search}%` },
       );
     }
+    if (query.role) {
+      qb.andWhere(':role = ANY(user.roles)', { role: query.role });
+    }
 
     const [profiles, total] = await qb
       .orderBy('user.lastName', 'ASC')
