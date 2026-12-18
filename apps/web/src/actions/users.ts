@@ -22,7 +22,8 @@ export type UserActionResult = {
 };
 
 function revalidateUsersViews() {
-  revalidatePath(ROUTES.adminPanel, "layout");
+  revalidatePath("/(panel)", "layout");
+  revalidatePath(ROUTES.dashboard);
   revalidatePath(ROUTES.adminUsers);
 }
 

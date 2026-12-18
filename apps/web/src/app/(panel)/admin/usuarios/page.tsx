@@ -1,14 +1,15 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { Alert, Button, Card } from "@/components";
 import { ROUTES } from "@/constants";
 import { ApiError } from "@/lib/api/server-client";
-import { getCurrentUser } from "@/lib/auth/dal";
+import { buildExpiredSessionLoginUrl, getSession } from "@/lib/auth/dal";
 import {
   getAdminUsersPageData,
   type AdminUsersPageData,
 } from "@/lib/users/api";
+import { ServerErrorState } from "@/app/_components/server-error-state";
 import { UsersManagementClient } from "./_components/users-management-client";
 
 export const metadata: Metadata = {
@@ -60,12 +61,23 @@ function UsersManagementSkeleton() {
 }
 
 async function UsersManagementContent({ searchParams }: PageProps) {
-  const [{ page: rawPage, pendingPage: rawPendingPage }, currentUser] =
-    await Promise.all([searchParams, getCurrentUser()]);
+  const [{ page: rawPage, pendingPage: rawPendingPage }, session] =
+    await Promise.all([searchParams, getSession()]);
 
-  if (!currentUser) {
-    redirect(`${ROUTES.login}?next=${ROUTES.adminUsers}`);
+  if (session.status === "unavailable") {
+    return (
+      <ServerErrorState
+        compact
+        title="No pudimos cargar la gestión de usuarios"
+      />
+    );
   }
+
+  if (session.status === "unauthenticated") {
+    redirect(buildExpiredSessionLoginUrl(ROUTES.adminUsers));
+  }
+
+  const currentUser = session.user;
 
   if (!currentUser.roles.includes("admin")) {
     return <AdminAccessDenied />;
@@ -76,21 +88,16 @@ async function UsersManagementContent({ searchParams }: PageProps) {
 
   let data: AdminUsersPageData | null = null;
   let errorStatus: number | null = null;
-  let errorMessage: string | null = null;
 
   try {
     data = await getAdminUsersPageData({ page, pendingPage });
   } catch (err) {
-    if (err instanceof ApiError) {
-      errorStatus = err.status;
-      errorMessage = err.message;
-    } else {
-      throw err;
-    }
+    unstable_rethrow(err);
+    errorStatus = err instanceof ApiError ? err.status : 503;
   }
 
   if (errorStatus === 401) {
-    redirect(`${ROUTES.login}?next=${ROUTES.adminUsers}`);
+    redirect(buildExpiredSessionLoginUrl(ROUTES.adminUsers));
   }
 
   if (errorStatus === 403) {
@@ -98,13 +105,7 @@ async function UsersManagementContent({ searchParams }: PageProps) {
   }
 
   if (!data) {
-    return (
-      <Card padding="lg" className="space-y-4">
-        <Alert tone="error" title="No se pudieron cargar los usuarios.">
-          {errorMessage ?? "Error inesperado en el servidor."}
-        </Alert>
-      </Card>
-    );
+    return <ServerErrorState compact title="No pudimos cargar los usuarios" />;
   }
 
   return (

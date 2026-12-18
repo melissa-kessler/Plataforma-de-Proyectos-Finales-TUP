@@ -1,14 +1,22 @@
 import { Suspense } from "react";
+import { headers } from "next/headers";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { Container } from "@/components";
 import { ROUTES } from "@/constants";
 import { ApiError } from "@/lib/api/server-client";
+import { AUTH_UNAVAILABLE_HEADER } from "@/lib/auth/cookies";
+import { buildExpiredSessionLoginUrl } from "@/lib/auth/dal";
 import { getMyProfile } from "@/lib/profiles/api";
 import type { MyProfile } from "@/lib/profiles/types";
 import { ServerErrorState } from "@/app/_components/server-error-state";
 import { ProfileClient } from "./ProfileClient";
 
 async function ProfileContent() {
+    const reqHeaders = await headers();
+    if (reqHeaders.get(AUTH_UNAVAILABLE_HEADER) === "1") {
+        return <ServerErrorState title="No pudimos cargar tu perfil" />;
+    }
+
     let profile: MyProfile | null = null;
     let isUnauthorized = false;
     let hasError = false;
@@ -25,7 +33,7 @@ async function ProfileContent() {
     }
 
     if (isUnauthorized) {
-        redirect(`${ROUTES.login}?next=${ROUTES.profile}`);
+        redirect(buildExpiredSessionLoginUrl(ROUTES.profile));
     }
 
     if (hasError || !profile) {
