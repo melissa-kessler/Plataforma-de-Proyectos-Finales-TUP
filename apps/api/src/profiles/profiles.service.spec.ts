@@ -5,6 +5,21 @@ import { ProfilesService } from './profiles.service';
 import { Profile } from './entities/profile.entity';
 import { type User, UserRole, UserStatus } from '../users/entities/user.entity';
 import { FindProfilesQueryDto } from './dto/find-profiles-query.dto';
+import { ProjectsService } from '../projects/projects.service';
+import type { PublicProjectCard } from '../projects/types/public-project-card.type';
+
+const makeProjectCard = (
+  overrides: Partial<PublicProjectCard> = {},
+): PublicProjectCard => ({
+  id: 1,
+  title: 'Sistema de turnos',
+  description: 'Gestión de turnos médicos.',
+  year: 2026,
+  category: { id: 1, name: 'Web' },
+  technologies: [{ id: 1, name: 'React' }],
+  coverUrl: null,
+  ...overrides,
+});
 
 const makeUser = (overrides: Partial<User> = {}): User =>
   ({
@@ -84,10 +99,14 @@ describe('ProfilesService', () => {
   let service: ProfilesService;
   let queryBuilderMock: QueryBuilderMock;
   let profileRepoMock: ProfileRepoMock;
+  let projectsServiceMock: { findPublicApprovedByMemberId: jest.Mock };
 
   beforeEach(async () => {
     queryBuilderMock = makeQueryBuilderMock();
     profileRepoMock = makeProfileRepoMock(queryBuilderMock);
+    projectsServiceMock = {
+      findPublicApprovedByMemberId: jest.fn().mockResolvedValue([]),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -95,6 +114,10 @@ describe('ProfilesService', () => {
         {
           provide: getRepositoryToken(Profile),
           useValue: profileRepoMock,
+        },
+        {
+          provide: ProjectsService,
+          useValue: projectsServiceMock,
         },
       ],
     }).compile();
@@ -122,6 +145,7 @@ describe('ProfilesService', () => {
 
   describe('findMine', () => {
     it('deberia devolver el perfil propio con isPublic y sin exponer datos privados de la cuenta', async () => {
+      const project = makeProjectCard();
       const profile = makeProfile({
         isPublic: false,
         bio: 'Bio privada',
@@ -129,6 +153,9 @@ describe('ProfilesService', () => {
         skills: ['React', 'TypeScript'],
       });
       profileRepoMock.findOne.mockResolvedValue(profile);
+      projectsServiceMock.findPublicApprovedByMemberId.mockResolvedValue([
+        project,
+      ]);
 
       const result = await service.findMine(profile.userId);
 
@@ -136,6 +163,9 @@ describe('ProfilesService', () => {
         where: { userId: profile.userId },
         relations: { user: true },
       });
+      expect(
+        projectsServiceMock.findPublicApprovedByMemberId,
+      ).toHaveBeenCalledWith(profile.userId);
       expect(result).toEqual({
         userId: profile.userId,
         firstName: profile.user.firstName,
@@ -149,6 +179,7 @@ describe('ProfilesService', () => {
         linkedinUrl: null,
         websiteUrl: null,
         skills: ['React', 'TypeScript'],
+        projects: [project],
         updatedAt: profile.updatedAt,
         isPublic: false,
       });
@@ -157,12 +188,25 @@ describe('ProfilesService', () => {
       expect(result).not.toHaveProperty('user');
     });
 
+    it('deberia devolver una lista vacia de proyectos en el perfil propio cuando el usuario no tiene asignados', async () => {
+      const profile = makeProfile();
+      profileRepoMock.findOne.mockResolvedValue(profile);
+      projectsServiceMock.findPublicApprovedByMemberId.mockResolvedValue([]);
+
+      const result = await service.findMine(profile.userId);
+
+      expect(result.projects).toEqual([]);
+    });
+
     it('deberia fallar si el perfil no existe', async () => {
       profileRepoMock.findOne.mockResolvedValue(null);
 
       await expect(service.findMine('id-inexistente')).rejects.toThrow(
         NotFoundException,
       );
+      expect(
+        projectsServiceMock.findPublicApprovedByMemberId,
+      ).not.toHaveBeenCalled();
     });
   });
 
@@ -335,6 +379,25 @@ describe('ProfilesService', () => {
       );
       expect(result.skills).toEqual(['React', 'PostgreSQL']);
     });
+
+    it('deberia incluir los proyectos asignados vigentes luego de actualizar el perfil propio', async () => {
+      const existing = makeProfile();
+      const project = makeProjectCard();
+      profileRepoMock.findOneBy.mockResolvedValue(existing);
+      profileRepoMock.save.mockImplementation((p: Profile) =>
+        Promise.resolve(p),
+      );
+      profileRepoMock.findOne.mockResolvedValue(existing);
+      projectsServiceMock.findPublicApprovedByMemberId.mockResolvedValue([
+        project,
+      ]);
+
+      const result = await service.updateMine(existing.userId, {
+        bio: 'Bio actualizada',
+      });
+
+      expect(result.projects).toEqual([project]);
+    });
   });
 
   describe('findPublic', () => {
@@ -411,6 +474,9 @@ describe('ProfilesService', () => {
         hasNextPage: true,
         hasPreviousPage: true,
       });
+      expect(
+        projectsServiceMock.findPublicApprovedByMemberId,
+      ).not.toHaveBeenCalled();
     });
 
     it('deberia aplicar el filtro de busqueda normalizado cuando se envia search', async () => {
@@ -439,12 +505,16 @@ describe('ProfilesService', () => {
   });
 
   describe('findPublicByUserId', () => {
-    it('deberia devolver el perfil publico si existe y el usuario esta activo', async () => {
+    it('deberia devolver el perfil publico junto con sus proyectos publicos aprobados', async () => {
+      const project = makeProjectCard();
       const profile = makeProfile({
         bio: 'Bio publica',
         skills: ['TypeScript', 'NestJS'],
       });
       profileRepoMock.findOne.mockResolvedValue(profile);
+      projectsServiceMock.findPublicApprovedByMemberId.mockResolvedValue([
+        project,
+      ]);
 
       const result = await service.findPublicByUserId(profile.userId);
 
@@ -456,6 +526,9 @@ describe('ProfilesService', () => {
         },
         relations: { user: true },
       });
+      expect(
+        projectsServiceMock.findPublicApprovedByMemberId,
+      ).toHaveBeenCalledWith(profile.userId);
       expect(result).toEqual({
         userId: profile.userId,
         firstName: profile.user.firstName,
@@ -469,11 +542,22 @@ describe('ProfilesService', () => {
         linkedinUrl: null,
         websiteUrl: null,
         skills: ['TypeScript', 'NestJS'],
+        projects: [project],
         updatedAt: profile.updatedAt,
       });
       expect(result).not.toHaveProperty('isPublic');
       expect(result).not.toHaveProperty('email');
       expect(result).not.toHaveProperty('user');
+    });
+
+    it('deberia devolver proyectos vacios cuando el perfil publico no tiene proyectos aprobados', async () => {
+      const profile = makeProfile();
+      profileRepoMock.findOne.mockResolvedValue(profile);
+      projectsServiceMock.findPublicApprovedByMemberId.mockResolvedValue([]);
+
+      const result = await service.findPublicByUserId(profile.userId);
+
+      expect(result.projects).toEqual([]);
     });
 
     it('deberia fallar si el perfil no existe o no es publico', async () => {
@@ -482,6 +566,9 @@ describe('ProfilesService', () => {
       await expect(
         service.findPublicByUserId('id-inexistente'),
       ).rejects.toThrow(NotFoundException);
+      expect(
+        projectsServiceMock.findPublicApprovedByMemberId,
+      ).not.toHaveBeenCalled();
     });
   });
 });

@@ -5,16 +5,19 @@ import { useState, type SubmitEvent } from "react";
 import { updateMyProfileAction } from "@/actions/profiles";
 import {
     Alert,
-    AppLink,
+    Avatar,
     Button,
     Checkbox,
     Chip,
+    Container,
     FormField,
+    Hero,
     TagInput,
     TextField,
 } from "@/components";
 import { LIMITS, ROUTES, TECH_SUGGESTIONS } from "@/constants";
 import type { MyProfile } from "@/lib/profiles/types";
+import { ProfileProjectsSection } from "../_components/ProfileProjectsSection";
 
 export function ProfileClient({
     initialProfile,
@@ -30,8 +33,9 @@ export function ProfileClient({
     const [savedNotice, setSavedNotice] = useState(false);
 
     const fullName = `${profile.firstName} ${profile.lastName}`.trim();
-    const initials =
-        `${profile.firstName.charAt(0)}${profile.lastName.charAt(0)}`.toUpperCase();
+    const projects = profile.projects ?? [];
+    const showProjectsSection =
+        profile.roles.includes("student") || projects.length > 0;
 
     const availableSuggestions = TECH_SUGGESTIONS.filter(
         (tech) =>
@@ -109,7 +113,10 @@ export function ProfileClient({
                 return;
             }
 
-            setProfile(result.data);
+            setProfile((prev) => ({
+                ...result.data!,
+                projects: result.data!.projects ?? prev.projects ?? [],
+            }));
             setSkills(result.data.skills ?? []);
             setSkillsError(null);
             setIsEditing(false);
@@ -121,7 +128,7 @@ export function ProfileClient({
 
     if (isEditing) {
         return (
-            <div className="mx-auto max-w-wrap px-4 py-8 md:py-10">
+            <Container className="py-8 md:py-10">
                 <section className="rounded-card border border-line bg-white p-6 md:p-8">
                     <div className="mb-6 border-b border-line pb-4">
                         <h1 className="text-2xl font-bold tracking-[-0.4px] text-ink">
@@ -255,86 +262,64 @@ export function ProfileClient({
                         </div>
                     </form>
                 </section>
-            </div>
+            </Container>
         );
     }
 
     return (
         <div className="w-full">
-            <section className="w-full bg-hero text-white">
-                <div className="mx-auto max-w-wrap px-4 py-8 md:py-10">
-                    <nav
-                        aria-label="Breadcrumb"
-                        className="mb-6 flex items-center gap-2 text-xs font-medium text-white/80"
-                    >
-                        <AppLink
-                            href={ROUTES.home}
-                            className="hover:text-white hover:underline"
+            <Hero
+                size="sm"
+                breadcrumb={[
+                    { label: "Inicio", href: ROUTES.home },
+                    { label: "Mi perfil" },
+                ]}
+                leading={
+                    profile.avatarUrl ? (
+                        <Image
+                            src={profile.avatarUrl}
+                            alt={fullName}
+                            width={96}
+                            height={96}
+                            unoptimized
+                            className="size-24 shrink-0 rounded-full object-cover ring-4 ring-white/25"
+                        />
+                    ) : (
+                        <Avatar
+                            name={fullName}
+                            tone="white"
+                            className="size-24 text-3xl ring-4"
+                        />
+                    )
+                }
+                badges={
+                    <Chip variant="onHero" size="sm">
+                        {profile.isPublic ? "Perfil público" : "Perfil privado"}
+                    </Chip>
+                }
+                title={fullName}
+                description={profile.position ?? undefined}
+                aside={
+                    <div className="flex md:justify-end">
+                        <Button
+                            type="button"
+                            variant="white"
+                            size="sm"
+                            onClick={() => {
+                                setError(null);
+                                setSkillsError(null);
+                                setSkills(profile.skills ?? []);
+                                setSavedNotice(false);
+                                setIsEditing(true);
+                            }}
                         >
-                            Inicio
-                        </AppLink>
-                        <span aria-hidden="true">›</span>
-                        <span className="font-semibold text-white">
-                            Mi perfil
-                        </span>
-                    </nav>
-
-                    <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-                        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-                            {profile.avatarUrl ? (
-                                <Image
-                                    src={profile.avatarUrl}
-                                    alt={fullName}
-                                    width={96}
-                                    height={96}
-                                    unoptimized
-                                    className="h-24 w-24 shrink-0 rounded-full object-cover ring-4 ring-white/25"
-                                />
-                            ) : (
-                                <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-white text-3xl font-bold text-brand ring-4 ring-white/25">
-                                    {initials}
-                                </div>
-                            )}
-
-                            <div className="flex flex-col gap-1.5">
-                                <div className="flex flex-wrap items-center gap-3">
-                                    <h1 className="text-3xl font-bold tracking-[-0.5px] sm:text-4xl">
-                                        {fullName}
-                                    </h1>
-                                    <span className="rounded-full bg-white/15 px-3 py-0.5 text-xs font-semibold text-white">
-                                        {profile.isPublic
-                                            ? "Perfil público"
-                                            : "Perfil privado"}
-                                    </span>
-                                </div>
-                                {profile.position && (
-                                    <p className="max-w-xl text-base text-white/90">
-                                        {profile.position}
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-
-                        <div className="shrink-0">
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setError(null);
-                                    setSkillsError(null);
-                                    setSkills(profile.skills ?? []);
-                                    setSavedNotice(false);
-                                    setIsEditing(true);
-                                }}
-                                className="inline-flex items-center justify-center rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-ink transition-opacity hover:opacity-90"
-                            >
-                                Editar perfil
-                            </button>
-                        </div>
+                            Editar perfil
+                        </Button>
                     </div>
-                </div>
-            </section>
+                }
+            />
 
-            <div className="mx-auto max-w-wrap px-4 py-8 md:py-10">
+            <Container className="py-8 md:py-10">
                 {savedNotice && (
                     <div className="mb-6">
                         <Alert tone="success" size="sm">
@@ -412,9 +397,17 @@ export function ProfileClient({
                         </section>
                     </aside>
 
-                    <div className="min-w-0" />
+                    <div className="min-w-0">
+                        {showProjectsSection && (
+                            <ProfileProjectsSection
+                                projects={projects}
+                                emptyTitle="Sin proyectos aprobados todavía"
+                                emptyDescription="Cuando uno de tus proyectos finales sea aprobado por un docente y esté marcado como público, aparecerá acá."
+                            />
+                        )}
+                    </div>
                 </div>
-            </div>
+            </Container>
         </div>
     );
 }

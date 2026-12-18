@@ -1,3 +1,4 @@
+import type { PublicProjectCard } from "@/lib/api/projects";
 import type { UserRole } from "@/lib/auth/types"; // ajustá si UserRole viene de constants
 
 export type PublicProfile = {
@@ -16,7 +17,11 @@ export type PublicProfile = {
     updatedAt: string;
 };
 
-export type MyProfile = PublicProfile & {
+export type PublicProfileDetail = PublicProfile & {
+    projects: PublicProjectCard[];
+};
+
+export type MyProfile = PublicProfileDetail & {
     isPublic: boolean;
 };
 

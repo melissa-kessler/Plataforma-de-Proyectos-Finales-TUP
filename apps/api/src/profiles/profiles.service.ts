@@ -6,6 +6,8 @@ import { UserRole, UserStatus } from '../users/entities/user.entity';
 import { paginate, type PaginatedResult } from '../common/pagination';
 import type { UpdateProfileDto } from './dto/update-profile.dto';
 import type { FindProfilesQueryDto } from './dto/find-profiles-query.dto';
+import { ProjectsService } from '../projects/projects.service';
+import type { PublicProjectCard } from '../projects/types/public-project-card.type';
 
 export interface PublicProfile {
   userId: string;
@@ -23,7 +25,11 @@ export interface PublicProfile {
   updatedAt: Date;
 }
 
-export interface MyProfile extends PublicProfile {
+export interface PublicProfileDetail extends PublicProfile {
+  projects: PublicProjectCard[];
+}
+
+export interface MyProfile extends PublicProfileDetail {
   isPublic: boolean;
 }
 
@@ -32,6 +38,7 @@ export class ProfilesService {
   constructor(
     @InjectRepository(Profile)
     private readonly profilesRepository: Repository<Profile>,
+    private readonly projectsService: ProjectsService,
   ) {}
 
   async createDefault(userId: string, isPublic: boolean): Promise<void> {
@@ -56,7 +63,10 @@ export class ProfilesService {
       );
     }
 
-    return this.toMyProfile(profile);
+    const projects =
+      await this.projectsService.findPublicApprovedByMemberId(userId);
+
+    return this.toMyProfile(profile, projects);
   }
 
   async updateMine(
@@ -146,7 +156,7 @@ export class ProfilesService {
     );
   }
 
-  async findPublicByUserId(userId: string): Promise<PublicProfile> {
+  async findPublicByUserId(userId: string): Promise<PublicProfileDetail> {
     const profile = await this.profilesRepository.findOne({
       where: {
         userId,
@@ -160,7 +170,10 @@ export class ProfilesService {
       throw new NotFoundException(`Perfil con id ${userId} no encontrado`);
     }
 
-    return this.toPublicProfile(profile);
+    const projects =
+      await this.projectsService.findPublicApprovedByMemberId(userId);
+
+    return this.toPublicProfileDetail(profile, projects);
   }
 
   private toPublicProfile(profile: Profile): PublicProfile {
@@ -199,9 +212,22 @@ export class ProfilesService {
     return normalized;
   }
 
-  private toMyProfile(profile: Profile): MyProfile {
+  private toPublicProfileDetail(
+    profile: Profile,
+    projects: PublicProjectCard[],
+  ): PublicProfileDetail {
     return {
       ...this.toPublicProfile(profile),
+      projects,
+    };
+  }
+
+  private toMyProfile(
+    profile: Profile,
+    projects: PublicProjectCard[],
+  ): MyProfile {
+    return {
+      ...this.toPublicProfileDetail(profile, projects),
       isPublic: profile.isPublic,
     };
   }
