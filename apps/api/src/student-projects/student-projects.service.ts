@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ArrayContains, In, Repository } from 'typeorm';
 import { Category } from '../categories/entities/category.entity';
@@ -8,6 +13,13 @@ import { PublicationStatusName } from '../publication-statuses/publication-statu
 import { Technology } from '../technologies/entities/technology.entity';
 import { User, UserRole, UserStatus, type SafeUser } from '../users/entities/user.entity';
 import { SaveProjectDto } from './dto/save-project.dto';
+import { SubmitProjectDto } from './dto/submit-project.dto';
+
+/** Estados en los que el alumno puede editar su proyecto. */
+const EDITABLE: PublicationStatusName[] = [
+  PublicationStatusName.DRAFT,
+  PublicationStatusName.OBSERVED,
+];
 
 @Injectable()
 export class StudentProjectsService {
@@ -50,6 +62,65 @@ export class StudentProjectsService {
     );
 
     return { id: project.id, status: draft.name };
+  }
+
+  /** El alumno guarda cambios. Solo si es suyo y está en borrador u observado. */
+  async update(projectId: number, dto: SaveProjectDto, student: SafeUser) {
+    const project = await this.findOwn(projectId, student);
+    if (!EDITABLE.includes(project.publicationStatus.name)) {
+      throw new ConflictException('Solo podés editar un proyecto en borrador u observado');
+    }
+    const technologies = await this.findTechnologies(dto.technologyIds);
+    await this.checkCategory(dto.categoryId);
+
+    Object.assign(project, {
+      title: dto.title,
+      description: dto.description,
+      year: dto.year,
+      repositoryUrl: dto.repositoryUrl ?? null,
+      demoUrl: dto.demoUrl ?? null,
+      category: dto.categoryId ? { id: dto.categoryId } : null,
+      technologies,
+    });
+    await this.projectsRepository.save(project);
+
+    return { id: project.id, status: project.publicationStatus.name };
+  }
+
+  /**
+   * El alumno envía su proyecto a revisión (o lo reenvía después de una observación).
+   * Tiene que aceptar la declaración de autoría; queda registrada con la fecha.
+   */
+  async submit(projectId: number, dto: SubmitProjectDto, student: SafeUser) {
+    const project = await this.findOwn(projectId, student);
+    if (!EDITABLE.includes(project.publicationStatus.name)) {
+      throw new ConflictException('Solo podés enviar un proyecto en borrador u observado');
+    }
+    if (!dto.acceptAuthorship) {
+      throw new BadRequestException('Tenés que aceptar la declaración de autoría');
+    }
+
+    const now = new Date();
+    project.publicationStatus = await this.statusRepository.findOneByOrFail({
+      name: PublicationStatusName.PENDING,
+    });
+    project.authorshipAcceptedAt = now;
+    project.submittedAt = now;
+    await this.projectsRepository.save(project);
+
+    return { id: project.id, status: project.publicationStatus.name, submittedAt: now };
+  }
+
+  /** Busca un proyecto del alumno. Si no existe o es de otro → 404. */
+  private async findOwn(projectId: number, student: SafeUser) {
+    const project = await this.projectsRepository.findOne({
+      where: { id: projectId, creator: { id: student.id } },
+      relations: { publicationStatus: true },
+    });
+    if (!project) {
+      throw new NotFoundException('Proyecto no encontrado');
+    }
+    return project;
   }
 
   /** Docente que va a revisar el proyecto (por ahora, el primer docente activo). */

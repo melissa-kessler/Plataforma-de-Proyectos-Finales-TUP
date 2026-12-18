@@ -59,13 +59,14 @@ export const TECH_SUGGESTIONS = ["React", "Node.js", "Python", "Java", ".NET", "
 export type StatusTone = "review" | "observed" | "approved" | "rejected" | "neutral" | "brand";
 
 /** Estado de revisión de un proyecto (RF-007, RF-008). */
-export const PROJECT_STATUSES = ["en_revision", "observado", "aprobado", "rechazado"] as const;
+export const PROJECT_STATUSES = ["en_revision", "observado", "aprobado", "rechazado", "borrador"] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 export const PROJECT_STATUS: Record<ProjectStatus, { label: string; tone: StatusTone }> = {
   en_revision: { label: "En revisión", tone: "review" },
   observado: { label: "Observado", tone: "observed" },
   aprobado: { label: "Aprobado", tone: "approved" },
   rechazado: { label: "Rechazado", tone: "rejected" },
+  borrador: { label: "Borrador", tone: "brand" },
 };
 
 /** Visibilidad de un proyecto (RF-004, RF-010). */

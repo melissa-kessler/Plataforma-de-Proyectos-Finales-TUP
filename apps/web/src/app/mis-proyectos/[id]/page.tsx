@@ -22,6 +22,7 @@ const STATUS_NOTICE: Record<ProjectStatus, { tone: AlertTone; title: string }> =
     observado: { tone: "warning", title: "El docente pidió cambios." },
     aprobado: { tone: "success", title: "¡Tu proyecto fue aprobado!" },
     rechazado: { tone: "error", title: "Tu proyecto fue rechazado." },
+    borrador: { tone: "note", title: "Tu proyecto es un borrador." },
 };
 
 /** Lee el proyecto en el servidor (solo si es del alumno) y arma la pantalla. */
@@ -44,9 +45,11 @@ async function MyProjectData({ params }: { params: Promise<{ id: string }> }) {
 
             {/* Comentario del docente */}
             <Alert tone={notice.tone} title={notice.title}>
-                {project.status === "en_revision"
-                    ? "Cuando el docente lo revise, vas a ver acá su respuesta."
-                    : (lastReview?.comment ?? "El docente no dejó comentarios.")}
+                {project.status === "borrador"
+                    ? "Todavía no lo enviaste a revisión. Podés seguir editándolo."
+                    : project.status === "en_revision"
+                      ? "Cuando el docente lo revise, vas a ver acá su respuesta."
+                      : (lastReview?.comment ?? "El docente no dejó comentarios.")}
             </Alert>
 
             <InfoCard title="Historial de revisiones">

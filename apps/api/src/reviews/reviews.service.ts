@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Not, Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Project } from '../projects/entities/project.entity';
 import { PublicationStatus } from '../publication-statuses/entities/publication-status.entity';
 import { PublicationStatusName } from '../publication-statuses/publication-statuses.constants';
@@ -67,12 +67,9 @@ export class ReviewsService {
   /** Proyectos que el alumno envió a revisión, con su estado y la última observación. */
   async findMine(student: SafeUser) {
     const projects = await this.projectsRepository.find({
-      where: {
-        creator: { id: student.id },
-        submittedAt: Not(IsNull()),
-      },
+      where: { creator: { id: student.id } },
       relations: { publicationStatus: true },
-      order: { submittedAt: 'DESC' },
+      order: { createdAt: 'DESC' },
     });
 
     return projects.map((project) => ({

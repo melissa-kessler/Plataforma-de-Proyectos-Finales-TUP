@@ -1,8 +1,9 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import type { SafeUser } from '../users/entities/user.entity';
 import { SaveProjectDto } from './dto/save-project.dto';
+import { SubmitProjectDto } from './dto/submit-project.dto';
 import { StudentProjectPolicy } from './student-project.policy';
 import { StudentProjectsService } from './student-projects.service';
 
@@ -15,5 +16,27 @@ export class StudentProjectsController {
   @Can(StudentProjectPolicy, 'manageOwn')
   create(@Body() dto: SaveProjectDto, @CurrentUser() user: SafeUser) {
     return this.studentProjectsService.create(dto, user);
+  }
+
+  /** PUT /api/my-projects/:projectId: guardar cambios (borrador u observado) */
+  @Put(':projectId')
+  @Can(StudentProjectPolicy, 'manageOwn')
+  update(
+    @Param('projectId', ParseIntPipe) projectId: number,
+    @Body() dto: SaveProjectDto,
+    @CurrentUser() user: SafeUser,
+  ) {
+    return this.studentProjectsService.update(projectId, dto, user);
+  }
+
+  /** POST /api/my-projects/:projectId/submit: enviar (o reenviar) a revisión */
+  @Post(':projectId/submit')
+  @Can(StudentProjectPolicy, 'manageOwn')
+  submit(
+    @Param('projectId', ParseIntPipe) projectId: number,
+    @Body() dto: SubmitProjectDto,
+    @CurrentUser() user: SafeUser,
+  ) {
+    return this.studentProjectsService.submit(projectId, dto, user);
   }
 }
