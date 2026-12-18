@@ -1,6 +1,6 @@
 import "server-only";
 import { apiFetch, ApiError } from "@/lib/api/server-client";
-import type { MyProfile, PaginatedProfiles, PublicProfile } from "./types";
+import type { MyProfile, PaginatedProfiles, PublicProfile, PublicProfileDetail } from "./types";
 import { UserRole } from "@/lib/auth/types";
 import { ROUTES } from "@/constants";
 import { StudentSummary } from "@/components/features/students/types";
@@ -48,9 +48,9 @@ export function toStudentSummary(profile: PublicProfile): StudentSummary {
 
 export async function getPublicProfileById(
     userId: string,
-): Promise<PublicProfile | null> {
+): Promise<PublicProfileDetail | null> {
     try {
-        return await apiFetch<PublicProfile>(`/api/profiles/${userId}`, {
+        return await apiFetch<PublicProfileDetail>(`/api/profiles/${userId}`, {
             auth: false,
         });
     } catch (err) {

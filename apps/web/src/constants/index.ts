@@ -46,7 +46,11 @@ export const ROLES = ["alumno", "docente", "admin"] as const;
 export type Role = (typeof ROLES)[number];
 export const ROLE_LABELS: Record<Role, string> = { alumno: "Alumno", docente: "Docente", admin: "Administrador" };
 /** Panel al que redirige el login según el rol. */
-export const ROLE_HOME: Record<Role, string> = { alumno: "/mis-proyectos", docente: "/docente", admin: "/admin" };
+export const ROLE_HOME: Record<Role, string> = {
+  alumno: "/dashboard",
+  docente: "/dashboard",
+  admin: "/dashboard",
+};
 
 /* ───────────── Categorías ───────────── */
 export const PROJECT_CATEGORIES = ["Aplicación web", "Sistema de gestión", "Análisis de datos", "IoT / Embebidos"] as const;
@@ -136,6 +140,7 @@ export const ROUTES = {
   myProjects: "/mis-proyectos",
   newProject: "/mis-proyectos/nuevo",
   profile: "/perfil",
+  dashboard: "/dashboard",
   teacherPanel: "/docente",
   review: (id: string) => `/docente/revision/${id}`,
   adminPanel: "/admin",
@@ -153,16 +158,16 @@ export const NAV_LINKS: Record<"publico" | Role, NavLinkDef[]> = {
     { label: "Publicar", href: ROUTES.login },
   ],
   alumno: [
-    { label: "Mis proyectos", href: ROUTES.myProjects },
-    { label: "Cargar proyecto", href: ROUTES.newProject },
+    { label: "Panel", href: ROUTES.dashboard },
     { label: "Mi perfil", href: ROUTES.profile },
+    { label: "Catálogo", href: ROUTES.projects },
   ],
   docente: [
-    { label: "Proyectos asignados", href: ROUTES.teacherPanel },
+    { label: "Panel", href: ROUTES.dashboard },
     { label: "Catálogo", href: ROUTES.projects },
   ],
   admin: [
-    { label: "Panel", href: ROUTES.adminPanel },
+    { label: "Panel", href: ROUTES.dashboard },
     { label: "Catálogo", href: ROUTES.projects },
   ],
 };

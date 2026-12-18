@@ -4,6 +4,10 @@ export const AUTH_COOKIES = {
     remember: "auth_remember",
 } as const;
 
+export const AUTH_UNAVAILABLE_HEADER = "x-auth-unavailable";
+export const SESSION_EXPIRED_PARAM = "session";
+export const SESSION_EXPIRED_VALUE = "expired";
+
 export const DEFAULT_ACCESS_MAX_AGE = 60 * 15;
 export const REFRESH_MAX_AGE = 60 * 60 * 24 * 7;
 

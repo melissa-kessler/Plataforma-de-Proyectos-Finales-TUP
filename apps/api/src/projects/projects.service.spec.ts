@@ -315,6 +315,41 @@ describe('ProjectsService', () => {
     });
   });
 
+  describe('findPublicApprovedByMemberId', () => {
+    it('debería filtrar proyectos públicos aprobados donde el usuario es miembro sin seleccionar otros integrantes', async () => {
+      qb.getMany.mockResolvedValue([buildProject()]);
+
+      const result = await service.findPublicApprovedByMemberId('user-1');
+
+      expect(qb.innerJoin).toHaveBeenCalledWith(
+        'project.members',
+        'member',
+        'member.id = :userId',
+        { userId: 'user-1' },
+      );
+      expect(qb.innerJoin).toHaveBeenCalledWith(
+        'project.publicationStatus',
+        'status',
+      );
+      expect(qb.innerJoinAndSelect).not.toHaveBeenCalled();
+      expect(qb.where).toHaveBeenCalledWith('status.name = :approved', {
+        approved: PublicationStatusName.APPROVED,
+      });
+      expect(qb.andWhere).toHaveBeenCalledWith('project.isPublic = true');
+      expect(qb.orderBy).toHaveBeenCalledWith('project.year', 'DESC');
+      expect(qb.addOrderBy).toHaveBeenCalledWith('project.id', 'DESC');
+      expect(result).toEqual([expectedCard]);
+    });
+
+    it('debería devolver un arreglo vacío cuando el usuario no tiene proyectos públicos aprobados', async () => {
+      qb.getMany.mockResolvedValue([]);
+
+      const result = await service.findPublicApprovedByMemberId('user-sin-proyectos');
+
+      expect(result).toEqual([]);
+    });
+  });
+
   describe('findPublicYears', () => {
     it('debería devolver la lista de años', async () => {
       qb.getRawMany.mockResolvedValue([{ year: 2025 }, { year: 2024 }]);
