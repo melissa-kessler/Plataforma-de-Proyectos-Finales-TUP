@@ -1,9 +1,11 @@
 import { Suspense } from "react";
 import Image from "next/image";
-import { notFound } from "next/navigation";
+import { notFound, unstable_rethrow } from "next/navigation";
 import { Avatar, Button, Chip, Container, Hero } from "@/components";
 import { ROUTES } from "@/constants";
 import { getPublicProfileById } from "@/lib/profiles/api";
+import type { PublicProfileDetail } from "@/lib/profiles/types";
+import { ServerErrorState } from "@/app/_components/server-error-state";
 import { ProfileProjectsSection } from "../../_components/ProfileProjectsSection";
 
 type PageProps = {
@@ -12,7 +14,19 @@ type PageProps = {
 
 async function StudentProfileContent({ params }: PageProps) {
     const { userId } = await params;
-    const profile = await getPublicProfileById(userId);
+    let profile: PublicProfileDetail | null = null;
+    let hasError = false;
+
+    try {
+        profile = await getPublicProfileById(userId);
+    } catch (err) {
+        unstable_rethrow(err);
+        hasError = true;
+    }
+
+    if (hasError) {
+        return <ServerErrorState title="No pudimos cargar este perfil" />;
+    }
 
     if (!profile) {
         notFound();

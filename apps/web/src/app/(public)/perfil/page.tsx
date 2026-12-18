@@ -1,20 +1,35 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { Container } from "@/components";
 import { ROUTES } from "@/constants";
 import { ApiError } from "@/lib/api/server-client";
 import { getMyProfile } from "@/lib/profiles/api";
+import type { MyProfile } from "@/lib/profiles/types";
+import { ServerErrorState } from "@/app/_components/server-error-state";
 import { ProfileClient } from "./ProfileClient";
 
 async function ProfileContent() {
-    let profile;
+    let profile: MyProfile | null = null;
+    let isUnauthorized = false;
+    let hasError = false;
+
     try {
         profile = await getMyProfile();
     } catch (err) {
+        unstable_rethrow(err);
         if (err instanceof ApiError && err.status === 401) {
-            redirect(`${ROUTES.login}?next=${ROUTES.profile}`);
+            isUnauthorized = true;
+        } else {
+            hasError = true;
         }
-        throw err;
+    }
+
+    if (isUnauthorized) {
+        redirect(`${ROUTES.login}?next=${ROUTES.profile}`);
+    }
+
+    if (hasError || !profile) {
+        return <ServerErrorState title="No pudimos cargar tu perfil" />;
     }
 
     return <ProfileClient initialProfile={profile} />;
