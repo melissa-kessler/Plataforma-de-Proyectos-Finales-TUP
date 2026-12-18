@@ -58,7 +58,7 @@ export function ProfileProjectsSection({
               Escribile directamente o explorá más perfiles de la tecnicatura.
             </p>
           </div>
-          <Button href={ROUTES.projects}>Explorar proyectos</Button>
+          <Button href={ROUTES.students}>Explorar perfiles</Button>
         </Card>
       )}
     </section>
