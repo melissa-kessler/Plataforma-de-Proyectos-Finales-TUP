@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import {
   Alert,
   AppLink,
@@ -12,8 +12,10 @@ import {
 import { ROUTES } from "@/constants";
 import { getPublicCatalog } from "@/lib/api/projects";
 import { ApiError } from "@/lib/api/server-client";
+import { buildExpiredSessionLoginUrl } from "@/lib/auth/dal";
 import { cn } from "@/lib/cn";
 import { getPendingUsers, getUsers } from "@/lib/users/api";
+import { ServerErrorState } from "@/app/_components/server-error-state";
 
 function AdminAccessDenied() {
   return (
@@ -37,13 +39,15 @@ export async function AdminDashboardView() {
     publishedProjects: number | string;
   } | null = null;
   let errorStatus: number | null = null;
-  let errorMessage: string | null = null;
 
   try {
     const [usersResult, pendingResult, catalogResult] = await Promise.all([
       getUsers({ page: 1, limit: 1 }),
       getPendingUsers({ page: 1, limit: 1 }),
-      getPublicCatalog({ page: 1, limit: 1 }).catch(() => null),
+      getPublicCatalog({ page: 1, limit: 1 }).catch((err) => {
+        unstable_rethrow(err);
+        return null;
+      }),
     ]);
 
     metrics = {
@@ -52,16 +56,12 @@ export async function AdminDashboardView() {
       publishedProjects: catalogResult ? catalogResult.meta.total : "—",
     };
   } catch (err) {
-    if (err instanceof ApiError) {
-      errorStatus = err.status;
-      errorMessage = err.message;
-    } else {
-      throw err;
-    }
+    unstable_rethrow(err);
+    errorStatus = err instanceof ApiError ? err.status : 503;
   }
 
   if (errorStatus === 401) {
-    redirect(`${ROUTES.login}?next=${ROUTES.dashboard}`);
+    redirect(buildExpiredSessionLoginUrl(ROUTES.dashboard));
   }
 
   if (errorStatus === 403) {
@@ -69,13 +69,7 @@ export async function AdminDashboardView() {
   }
 
   if (!metrics) {
-    return (
-      <Card padding="lg" className="space-y-4">
-        <Alert tone="error" title="No se pudo cargar el resumen.">
-          {errorMessage ?? "Error inesperado en el servidor."}
-        </Alert>
-      </Card>
-    );
+    return <ServerErrorState compact title="No pudimos cargar el resumen" />;
   }
 
   return (

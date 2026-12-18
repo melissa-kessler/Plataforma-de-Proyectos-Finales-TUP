@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { SidebarItem, SidebarMenu } from "@/components";
 import { ROUTES } from "@/constants";
 import { getCurrentUser } from "@/lib/auth/dal";
@@ -22,7 +23,8 @@ async function DashboardSidebarContent() {
     try {
       const pending = await getPendingUsers({ page: 1, limit: 1 });
       pendingCount = pending.meta.total;
-    } catch {
+    } catch (err) {
+      unstable_rethrow(err);
       pendingCount = undefined;
     }
   }
