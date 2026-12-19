@@ -11,17 +11,20 @@ export type StudentListProps = {
   page: number;
   totalPages: number;
   search: string;
+  skills: string[];
 };
 
-export function StudentList({ students, total, page, totalPages, search }: StudentListProps) {
+/** Una página del directorio, agrupada por la letra del apellido. */
+export function StudentList({ students, total, page, totalPages, search, skills }: StudentListProps) {
   const groups = groupByLetter(students);
+  const hasFilters = search !== "" || skills.length > 0;
 
   if (groups.length === 0) {
     return (
       <Container className="py-16">
-        <EmptyState title={search ? "No encontramos estudiantes" : "Todavía no hay perfiles públicos"}>
-          {search
-            ? "Probá con otro nombre o con otra palabra del rol."
+        <EmptyState title={hasFilters ? "No encontramos estudiantes" : "Todavía no hay perfiles públicos"}>
+          {hasFilters
+            ? "Probá con otro nombre, o quitá alguna tecnología del filtro."
             : "Cuando los estudiantes hagan público su perfil, van a aparecer acá."}
         </EmptyState>
       </Container>
@@ -55,7 +58,7 @@ export function StudentList({ students, total, page, totalPages, search }: Stude
         ))}
       </div>
 
-      <StudentPagination page={page} pageCount={totalPages} search={search} />
+      <StudentPagination page={page} pageCount={totalPages} search={search} skills={skills} />
     </Container>
   );
 }

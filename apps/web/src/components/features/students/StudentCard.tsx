@@ -10,7 +10,7 @@ export function StudentCard({ student, className }: { student: StudentSummary; c
       <Avatar name={student.name} />
       <div className="min-w-0 flex-1">
         <p className="text-lg leading-snug font-semibold break-words">{student.name}</p>
-        <p className="text-sm break-words text-ink-muted">{student.position || "Estudiante"}</p>
+        <p className="text-sm break-words text-ink-muted">{student.position}</p>
       </div>
       <Button
         href={student.href}

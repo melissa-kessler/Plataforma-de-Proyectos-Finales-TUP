@@ -8,3 +8,5 @@ export type StudentSummary = {
 };
 
 export type StudentGroup = { letter: string; students: StudentSummary[] };
+
+export type SkillOption = { name: string; count: number };

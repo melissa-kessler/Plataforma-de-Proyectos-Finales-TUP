@@ -10,26 +10,40 @@ import { StudentList } from "@/components/features/students/StudentList";
 import { StudentSearchBar } from "@/components/features/students/StudentSearchBar";
 import { StudentsCta } from "@/components/features/students/StudentsCta";
 import { StudentDirectorySkeleton } from "@/components/features/students/StudentDirectorySkeleton";
-import { getPublicStudentProfiles, toStudentSummary } from "@/lib/profiles/api";
+import type { SkillOption } from "@/components/features/students/types";
+import { buildStudentsUrl, parseSkills } from "@/lib/students-url";
+import { getPublicStudentProfiles, getPublicStudentSkills, toStudentSummary } from "@/lib/profiles/api";
 import type { PaginatedProfiles } from "@/lib/profiles/types";
 
 export const metadata: Metadata = {
   title: "Estudiantes",
-  description: "Explorá los perfiles públicos de los estudiantes de la Tecnicatura y conocé sus proyectos.",
+  description: "Explorá los perfiles públicos de los estudiantes de la Tecnicatura y conocé sus proyectos finales.",
 };
 
 const PAGE_SIZE = 20;
 
-type Props = { searchParams: Promise<{ search?: string; page?: string }> };
+type Props = { searchParams: Promise<{ search?: string; skills?: string; page?: string }> };
+
+/** Buscador + chips de tecnologías. Si falla pedir las opciones, queda solo el buscador. */
+async function StudentToolbar() {
+  let options: SkillOption[] = [];
+  try {
+    options = await getPublicStudentSkills();
+  } catch {
+    options = [];
+  }
+  return <StudentSearchBar skillOptions={options} />;
+}
 
 async function StudentsContent({ searchParams }: Props) {
   const params = await searchParams;
   const search = params.search?.trim() ?? "";
+  const skills = parseSkills(params.skills);
   const page = Math.max(1, Number(params.page) || 1);
 
   let result: PaginatedProfiles | null = null;
   try {
-    result = await getPublicStudentProfiles({ page, limit: PAGE_SIZE, search });
+    result = await getPublicStudentProfiles({ page, limit: PAGE_SIZE, search, skills });
   } catch {
     result = null;
   }
@@ -45,7 +59,7 @@ async function StudentsContent({ searchParams }: Props) {
   }
 
   if (page > 1 && result.data.length === 0) {
-    redirect(search ? `${ROUTES.students}?search=${encodeURIComponent(search)}` : ROUTES.students);
+    redirect(buildStudentsUrl({ search, skills }));
   }
 
   return (
@@ -55,6 +69,7 @@ async function StudentsContent({ searchParams }: Props) {
       page={result.meta.page}
       totalPages={result.meta.totalPages}
       search={search}
+      skills={skills}
     />
   );
 }
@@ -69,7 +84,7 @@ export default function StudentsPage({ searchParams }: Props) {
         description="Conocé a quienes desarrollaron los proyectos finales de la tecnicatura, sus roles y sus trabajos."
       />
       <Suspense fallback={null}>
-        <StudentSearchBar />
+        <StudentToolbar />
       </Suspense>
       <Suspense fallback={<StudentDirectorySkeleton />}>
         <StudentsContent searchParams={searchParams} />

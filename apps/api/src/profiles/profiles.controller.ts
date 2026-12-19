@@ -10,6 +10,7 @@ import {
 import { CurrentUser, Public } from '@nestjs/authentication';
 import {
   ProfilesService,
+  PublicSkill,
   type MyProfile,
   type PublicProfile,
   type PublicProfileDetail,
@@ -18,6 +19,7 @@ import { FindProfilesQueryDto } from './dto/find-profiles-query.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import type { PaginatedResult } from '../common/pagination';
 import { Can } from '@nestjs/authorization';
+import { FindProfileSkillsQueryDto } from './dto/find-profile-skills-query.dto';
 
 @Controller('profiles')
 export class ProfilesController {
@@ -44,6 +46,14 @@ export class ProfilesController {
     @Body() updateProfileDto: UpdateProfileDto,
   ): Promise<MyProfile> {
     return this.profilesService.updateMine(userId, updateProfileDto);
+  }
+
+  @Public()
+  @Get('skills')
+  findPublicSkills(
+    @Query() query: FindProfileSkillsQueryDto,
+  ): Promise<PublicSkill[]> {
+    return this.profilesService.findPublicSkills(query.role);
   }
 
   @Public()

@@ -36,3 +36,8 @@ export type PaginatedProfiles = {
         hasPreviousPage: boolean;
     };
 };
+
+export type PublicSkill = {
+    name: string;
+    count: number;
+};
