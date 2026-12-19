@@ -25,18 +25,6 @@ import { PaginationDto } from '../common/dto/pagination.dto';
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  @Public()
-  @Get('students')
-  findPublicStudents(@Query() pagination: PaginationDto) {
-    return this.usersService.findPublicStudents(pagination);
-  }
-
-  @Public()
-  @Get('students/:id')
-  findPublicStudent(@Param('id', ParseUUIDPipe) id: string) {
-    return this.usersService.findPublicStudentById(id);
-  }
-
   @Get()
   @Can(UserPolicy, 'viewAll')
   findAll(@Query() pagination: PaginationDto) {

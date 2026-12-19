@@ -10,8 +10,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { ArrayContains, Not, Repository } from 'typeorm';
 import { PasswordHasher, TokenService } from '@nestjs/authentication';
 import { Mailer } from '@nestjs/mail';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
-  type PublicStudent,
   type SafeUser,
   type SafeUserWithProfile,
   User,
@@ -28,6 +28,11 @@ import { paginate, type PaginatedResult } from '../common/pagination';
 import { ProfilesService } from '../profiles/profiles.service';
 import { AccountApprovedMail } from './mails/account-approved.mail';
 import { AccountCreatedMail } from './mails/account-created.mail';
+import {
+  DOMAIN_EVENTS,
+  UserApprovedEvent,
+  UserPendingEvent,
+} from '../common/events/domain-events';
 
 @Injectable()
 export class UsersService {
@@ -41,6 +46,7 @@ export class UsersService {
     private readonly profilesService: ProfilesService,
     private readonly mailer: Mailer,
     private readonly configService: ConfigService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   private getFrontendUrl(): string {
@@ -91,7 +97,7 @@ export class UsersService {
   }
 
   async create(signUpDto: SignUpDto): Promise<SafeUser> {
-    return this.createAccount({
+    const safeUser = await this.createAccount({
       firstName: signUpDto.firstName,
       lastName: signUpDto.lastName,
       email: signUpDto.email,
@@ -100,6 +106,18 @@ export class UsersService {
       status: UserStatus.PENDING,
       createProfile: false,
     });
+
+    this.eventEmitter.emit(
+      DOMAIN_EVENTS.USER_PENDING,
+      new UserPendingEvent(
+        safeUser.id,
+        safeUser.firstName,
+        safeUser.lastName,
+        safeUser.email,
+      ),
+    );
+
+    return safeUser;
   }
 
   async createByAdmin(createUserDto: CreateUserDto): Promise<SafeUser> {
@@ -163,50 +181,6 @@ export class UsersService {
     return paginate(data, total, pagination);
   }
 
-  async findPublicStudents(
-    pagination: PaginationDto,
-  ): Promise<PaginatedResult<PublicStudent>> {
-    const { skip, take } = pagination;
-
-    const [data, total] = await this.usersRepository.findAndCount({
-      where: {
-        roles: ArrayContains([UserRole.STUDENT]),
-        status: UserStatus.ACTIVE,
-      },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-      },
-      skip,
-      take,
-      order: { createdAt: 'DESC', id: 'ASC' },
-    });
-
-    return paginate(data, total, pagination);
-  }
-
-  async findPublicStudentById(id: string): Promise<PublicStudent> {
-    const student = await this.usersRepository.findOne({
-      where: {
-        id,
-        roles: ArrayContains([UserRole.STUDENT]),
-        status: UserStatus.ACTIVE,
-      },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-      },
-    });
-
-    if (!student) {
-      throw new NotFoundException(`Estudiante con id ${id} no encontrado`);
-    }
-
-    return student;
-  }
-
   findById(id: string): Promise<SafeUser | null> {
     return this.usersRepository.findOneBy({ id });
   }
@@ -243,6 +217,19 @@ export class UsersService {
       .addSelect('user.password')
       .where('user.email = :email', { email: email.trim().toLowerCase() })
       .getOne();
+  }
+
+  async findActiveAdminIds(): Promise<string[]> {
+    const admins = await this.usersRepository
+      .createQueryBuilder('user')
+      .select('user.id', 'id')
+      .where('CAST(:role AS user_role_enum) = ANY(user.roles)', {
+        role: UserRole.ADMIN,
+      })
+      .andWhere('user.status = :status', { status: UserStatus.ACTIVE })
+      .getRawMany<{ id: string }>();
+
+    return admins.map((a) => a.id);
   }
 
   async update(id: string, updateUserDto: UpdateUserDto): Promise<SafeUser> {
@@ -301,6 +288,11 @@ export class UsersService {
     const isPublic = saved.roles.includes(UserRole.STUDENT);
 
     await this.profilesService.createDefault(saved.id, isPublic);
+
+    this.eventEmitter.emit(
+      DOMAIN_EVENTS.USER_APPROVED,
+      new UserApprovedEvent(saved.id, saved.firstName),
+    );
 
     const loginUrl = `${this.getFrontendUrl()}/login`;
 

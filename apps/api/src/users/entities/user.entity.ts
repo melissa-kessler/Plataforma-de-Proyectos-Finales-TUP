@@ -71,5 +71,3 @@ export type SafeUser = Omit<User, 'password'>;
 export type SafeUserWithProfile = Omit<User, 'password' | 'profile'> & {
   profile: Profile | null;
 };
-
-export type PublicStudent = Pick<User, 'id' | 'firstName' | 'lastName'>;

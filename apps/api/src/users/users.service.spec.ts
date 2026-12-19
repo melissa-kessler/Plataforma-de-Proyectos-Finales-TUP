@@ -4,10 +4,10 @@ import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PasswordHasher, TokenService } from '@nestjs/authentication';
 import { Mailer } from '@nestjs/mail';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ArrayContains, Not } from 'typeorm';
 import { UsersService } from './users.service';
 import {
-  type PublicStudent,
   type SafeUser,
   User,
   UserRole,
@@ -18,6 +18,11 @@ import { ProfilesService } from '../profiles/profiles.service';
 import type { Profile } from '../profiles/entities/profile.entity';
 import { AccountApprovedMail } from './mails/account-approved.mail';
 import { AccountCreatedMail } from './mails/account-created.mail';
+import {
+  DOMAIN_EVENTS,
+  UserApprovedEvent,
+  UserPendingEvent,
+} from '../common/events/domain-events';
 
 const makeSafeUser = (overrides: Partial<SafeUser> = {}): SafeUser => ({
   id: '06604ab8-e06b-4b22-a723-f47e2c67671f',
@@ -61,9 +66,12 @@ describe('UsersService', () => {
   let service: UsersService;
 
   const queryBuilderMock = {
+    select: jest.fn(),
     addSelect: jest.fn(),
     where: jest.fn(),
+    andWhere: jest.fn(),
     getOne: jest.fn(),
+    getRawMany: jest.fn(),
   };
 
   const userRepoMock = {
@@ -98,11 +106,17 @@ describe('UsersService', () => {
     get: jest.fn(),
   };
 
+  const eventEmitterMock = {
+    emit: jest.fn(),
+  };
+
   beforeEach(async () => {
     jest.resetAllMocks();
     userRepoMock.createQueryBuilder.mockReturnValue(queryBuilderMock);
+    queryBuilderMock.select.mockReturnThis();
     queryBuilderMock.addSelect.mockReturnThis();
     queryBuilderMock.where.mockReturnThis();
+    queryBuilderMock.andWhere.mockReturnThis();
     configServiceMock.get.mockReturnValue('http://localhost:3000');
 
     const module: TestingModule = await Test.createTestingModule({
@@ -131,6 +145,10 @@ describe('UsersService', () => {
         {
           provide: ConfigService,
           useValue: configServiceMock,
+        },
+        {
+          provide: EventEmitter2,
+          useValue: eventEmitterMock,
         },
       ],
     }).compile();
@@ -177,6 +195,15 @@ describe('UsersService', () => {
       expect(userRepoMock.save).toHaveBeenCalledWith(createdEntity);
       expect(profilesServiceMock.createDefault).not.toHaveBeenCalled();
       expect(mailerMock.send).not.toHaveBeenCalled();
+      expect(eventEmitterMock.emit).toHaveBeenCalledWith(
+        DOMAIN_EVENTS.USER_PENDING,
+        new UserPendingEvent(
+          createdEntity.id,
+          createdEntity.firstName,
+          createdEntity.lastName,
+          'nuevo@utn.edu.ar',
+        ),
+      );
       expect(result).toEqual({
         id: createdEntity.id,
         firstName: createdEntity.firstName,
@@ -205,6 +232,7 @@ describe('UsersService', () => {
       expect(userRepoMock.save).not.toHaveBeenCalled();
       expect(profilesServiceMock.createDefault).not.toHaveBeenCalled();
       expect(mailerMock.send).not.toHaveBeenCalled();
+      expect(eventEmitterMock.emit).not.toHaveBeenCalled();
     });
   });
 
@@ -261,6 +289,7 @@ describe('UsersService', () => {
             'http://localhost:3000/recuperar-contrasena?email=alumno.nuevo%40utn.edu.ar',
         },
       });
+      expect(eventEmitterMock.emit).not.toHaveBeenCalled();
       expect(result).toEqual({
         id: createdEntity.id,
         firstName: createdEntity.firstName,
@@ -428,79 +457,6 @@ describe('UsersService', () => {
     });
   });
 
-  describe('findPublicStudents', () => {
-    it('deberia devolver los estudiantes activos con datos publicos y paginacion', async () => {
-      const publicStudent: PublicStudent = {
-        id: '06604ab8-e06b-4b22-a723-f47e2c67671f',
-        firstName: 'Alumno',
-        lastName: 'Prueba',
-      };
-      const pagination = makePagination(1, 10);
-      userRepoMock.findAndCount.mockResolvedValue([[publicStudent], 1]);
-
-      const result = await service.findPublicStudents(pagination);
-
-      expect(userRepoMock.findAndCount).toHaveBeenCalledWith({
-        where: {
-          roles: ArrayContains([UserRole.STUDENT]),
-          status: UserStatus.ACTIVE,
-        },
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-        },
-        skip: 0,
-        take: 10,
-        order: { createdAt: 'DESC', id: 'ASC' },
-      });
-      expect(result.data).toEqual([publicStudent]);
-      expect(result.meta).toEqual({
-        total: 1,
-        page: 1,
-        limit: 10,
-        totalPages: 1,
-        hasNextPage: false,
-        hasPreviousPage: false,
-      });
-    });
-  });
-
-  describe('findPublicStudentById', () => {
-    it('deberia devolver el estudiante publico si existe y esta activo', async () => {
-      const publicStudent: PublicStudent = {
-        id: '06604ab8-e06b-4b22-a723-f47e2c67671f',
-        firstName: 'Alumno',
-        lastName: 'Prueba',
-      };
-      userRepoMock.findOne.mockResolvedValue(publicStudent);
-
-      const result = await service.findPublicStudentById(publicStudent.id);
-
-      expect(userRepoMock.findOne).toHaveBeenCalledWith({
-        where: {
-          id: publicStudent.id,
-          roles: ArrayContains([UserRole.STUDENT]),
-          status: UserStatus.ACTIVE,
-        },
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-        },
-      });
-      expect(result).toEqual(publicStudent);
-    });
-
-    it('deberia fallar si el estudiante publico no existe', async () => {
-      userRepoMock.findOne.mockResolvedValue(null);
-
-      await expect(
-        service.findPublicStudentById('id-inexistente'),
-      ).rejects.toThrow(NotFoundException);
-    });
-  });
-
   describe('findById', () => {
     it('deberia devolver el usuario si existe', async () => {
       const user = makeSafeUser();
@@ -597,6 +553,37 @@ describe('UsersService', () => {
       const result = await service.findCredentials('inexistente@utn.edu.ar');
 
       expect(result).toBeNull();
+    });
+  });
+
+  describe('findActiveAdminIds', () => {
+    it('deberia devolver los ids de los administradores activos', async () => {
+      queryBuilderMock.getRawMany.mockResolvedValue([
+        { id: 'admin-1' },
+        { id: 'admin-2' },
+      ]);
+
+      const result = await service.findActiveAdminIds();
+
+      expect(userRepoMock.createQueryBuilder).toHaveBeenCalledWith('user');
+      expect(queryBuilderMock.select).toHaveBeenCalledWith('user.id', 'id');
+      expect(queryBuilderMock.where).toHaveBeenCalledWith(
+        'CAST(:role AS user_role_enum) = ANY(user.roles)',
+        { role: UserRole.ADMIN },
+      );
+      expect(queryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'user.status = :status',
+        { status: UserStatus.ACTIVE },
+      );
+      expect(result).toEqual(['admin-1', 'admin-2']);
+    });
+
+    it('deberia devolver una lista vacia cuando no hay administradores activos', async () => {
+      queryBuilderMock.getRawMany.mockResolvedValue([]);
+
+      const result = await service.findActiveAdminIds();
+
+      expect(result).toEqual([]);
     });
   });
 
@@ -698,6 +685,10 @@ describe('UsersService', () => {
         pendingUser.id,
         true,
       );
+      expect(eventEmitterMock.emit).toHaveBeenCalledWith(
+        DOMAIN_EVENTS.USER_APPROVED,
+        new UserApprovedEvent(pendingUser.id, pendingUser.firstName),
+      );
       expect(mailerMock.send).toHaveBeenCalledWith(AccountApprovedMail, {
         to: pendingUser.email,
         data: {
@@ -749,6 +740,10 @@ describe('UsersService', () => {
 
       expect(result.status).toBe(UserStatus.ACTIVE);
       expect(userRepoMock.save).toHaveBeenCalledTimes(1);
+      expect(eventEmitterMock.emit).toHaveBeenCalledWith(
+        DOMAIN_EVENTS.USER_APPROVED,
+        new UserApprovedEvent(pendingUser.id, pendingUser.firstName),
+      );
       expect(loggerErrorSpy).toHaveBeenCalledTimes(1);
       loggerErrorSpy.mockRestore();
     });
@@ -762,6 +757,7 @@ describe('UsersService', () => {
       );
       expect(userRepoMock.save).not.toHaveBeenCalled();
       expect(profilesServiceMock.createDefault).not.toHaveBeenCalled();
+      expect(eventEmitterMock.emit).not.toHaveBeenCalled();
       expect(mailerMock.send).not.toHaveBeenCalled();
     });
 
@@ -774,6 +770,7 @@ describe('UsersService', () => {
       );
       expect(userRepoMock.save).not.toHaveBeenCalled();
       expect(profilesServiceMock.createDefault).not.toHaveBeenCalled();
+      expect(eventEmitterMock.emit).not.toHaveBeenCalled();
       expect(mailerMock.send).not.toHaveBeenCalled();
     });
 
@@ -785,6 +782,7 @@ describe('UsersService', () => {
       );
       expect(userRepoMock.save).not.toHaveBeenCalled();
       expect(profilesServiceMock.createDefault).not.toHaveBeenCalled();
+      expect(eventEmitterMock.emit).not.toHaveBeenCalled();
       expect(mailerMock.send).not.toHaveBeenCalled();
     });
   });
