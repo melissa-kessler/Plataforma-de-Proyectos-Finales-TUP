@@ -1,0 +1,8 @@
+$kind: http-request
+url: "{{baseUrl}}/notifications/{{notificationId}}/read"
+method: PATCH
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+order: 3000

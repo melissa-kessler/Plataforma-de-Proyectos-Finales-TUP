@@ -8,3 +8,4 @@ variables:
   projectId: ""
   accessToken: ""
   refreshToken: ""
+  notificationId: ""
