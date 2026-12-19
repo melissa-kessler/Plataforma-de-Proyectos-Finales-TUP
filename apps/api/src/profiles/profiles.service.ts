@@ -33,6 +33,11 @@ export interface MyProfile extends PublicProfileDetail {
   isPublic: boolean;
 }
 
+export interface PublicSkill {
+  name: string;
+  count: number;
+}
+
 @Injectable()
 export class ProfilesService {
   constructor(
@@ -140,6 +145,15 @@ export class ProfilesService {
         { search: `%${search}%` },
       );
     }
+    if (query.role) {
+      qb.andWhere(':role = ANY(user.roles)', { role: query.role });
+    }
+    if (query.skills?.length) {
+      qb.andWhere(
+        'ARRAY(SELECT LOWER(s) FROM unnest(profile.skills) AS s) && :skills::text[]',
+        { skills: query.skills.map((s) => s.toLowerCase()) },
+      );
+    }
 
     const [profiles, total] = await qb
       .orderBy('user.lastName', 'ASC')
@@ -230,5 +244,27 @@ export class ProfilesService {
       ...this.toPublicProfileDetail(profile, projects),
       isPublic: profile.isPublic,
     };
+  }
+
+  async findPublicSkills(role?: UserRole): Promise<PublicSkill[]> {
+    const params: unknown[] = [UserStatus.ACTIVE];
+    if (role) params.push(role);
+
+    const rows: { name: string; count: number }[] =
+      await this.profilesRepository.query(
+        `SELECT MIN(skill) AS name, COUNT(*)::int AS count
+        FROM profiles p
+        INNER JOIN users u ON u.id = p.user_id
+        CROSS JOIN LATERAL unnest(p.skills) AS skill
+        WHERE p.is_public = true
+          AND u.status = $1
+          ${role ? 'AND $2 = ANY(u.roles)' : ''}
+        GROUP BY LOWER(skill)
+        ORDER BY count DESC, LOWER(skill) ASC
+        LIMIT 50`,
+        params,
+      );
+
+    return rows;
   }
 }

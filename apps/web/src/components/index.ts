@@ -76,6 +76,13 @@ export { FormSection } from "./features/projects/FormSection";
 export { ReviewChecklist, type ChecklistItem } from "./features/projects/ReviewChecklist";
 export { ReviewDecisionPanel, type ReviewDecision } from "./features/projects/ReviewDecisionPanel";
 
+// Estudiantes
+export { StudentCard } from "./features/students/StudentCard";
+export { StudentList } from "./features/students/StudentList";
+export { StudentSearchBar } from "./features/students/StudentSearchBar";
+export { StudentsCta } from "./features/students/StudentsCta";
+export type { StudentSummary } from "./features/students/types";
+
 // Autenticación
 export { LoginForm, type LoginValues } from "./features/auth/LoginForm";
 export { RegisterForm, type RegisterValues } from "./features/auth/RegisterForm";

@@ -57,7 +57,7 @@ const makeProfile = (overrides: Partial<Profile> = {}): Profile => {
 
 const makeQuery = (
   overrides: Partial<
-    Pick<FindProfilesQueryDto, 'page' | 'limit' | 'search'>
+    Pick<FindProfilesQueryDto, 'page' | 'limit' | 'search' | 'role'>
   > = {},
 ): FindProfilesQueryDto =>
   Object.assign(new FindProfilesQueryDto(), {
@@ -501,6 +501,19 @@ describe('ProfilesService', () => {
       await service.findPublic(query);
 
       expect(queryBuilderMock.andWhere).toHaveBeenCalledTimes(1);
+    });
+
+    it('deberia filtrar por rol cuando se especifica', async () => {
+      const query = makeQuery({ role: UserRole.PROFESSOR });
+      queryBuilderMock.getManyAndCount.mockResolvedValue([[], 0]);
+
+      await service.findPublic(query);
+
+      expect(queryBuilderMock.andWhere).toHaveBeenNthCalledWith(
+        2,
+        ':role = ANY(user.roles)',
+        { role: UserRole.PROFESSOR },
+      );
     });
   });
 

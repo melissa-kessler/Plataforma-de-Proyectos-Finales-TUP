@@ -94,11 +94,11 @@ export class SeedService {
       },
     ];
 
-    const PROFILE_DATA: Record<string, { isPublic: boolean }> = {
-      'alumno@utn.edu.ar': { isPublic: true },
-      'lucia@utn.edu.ar': { isPublic: true },
-      'martin@utn.edu.ar': { isPublic: false },
-      'sofia@utn.edu.ar': { isPublic: true, },
+    const PROFILE_DATA: Record<string, { isPublic: boolean; position: string; skills: string[] }> = {
+      'alumno@utn.edu.ar': { isPublic: true, position: 'Frontend Developer', skills: ['React', 'NestJS', 'TypeScript'] },
+      'lucia@utn.edu.ar': { isPublic: true, position: 'Diseñadora UX', skills: ['React', 'Figma'] },
+      'martin@utn.edu.ar': { isPublic: false, position: 'Desarrollador Backend', skills: ['Java'] },
+      'sofia@utn.edu.ar': { isPublic: true, position: '', skills: ['NestJS', 'PostgreSQL', 'TypeScript', 'Python'] },
     };
 
     const usersResult = await this.usersRepository
@@ -119,6 +119,8 @@ export class SeedService {
       return {
         userId: user.id,
         isPublic: data?.isPublic ?? false,
+        position: data?.position ?? null,
+        skills: data?.skills ?? [],
       };
     });
 
