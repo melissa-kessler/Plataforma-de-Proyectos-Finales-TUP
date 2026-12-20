@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { cn } from "@/lib/cn";
 
 export type ProjectImageProps = {
@@ -9,15 +12,29 @@ export type ProjectImageProps = {
 };
 
 /**
- * Imagen de proyecto con placeholder rayado si no hay archivo.
+ * Imagen de proyecto con placeholder rayado si no hay archivo o falla la carga.
  * Dale el tamaño por className (ej. "h-40"). Para optimizar con next/image,
  * reemplazá el <img> en este único lugar.
  */
-export function ProjectImage({ src, alt = "", label = "Imagen del proyecto", className }: ProjectImageProps) {
-  if (src) {
+export function ProjectImage({
+  src,
+  alt = "",
+  label = "Imagen del proyecto",
+  className,
+}: ProjectImageProps) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const normalizedSrc = src?.trim() || null;
+
+  if (normalizedSrc && failedSrc !== normalizedSrc) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={src} alt={alt} loading="lazy" className={cn("block w-full object-cover", className)} />
+      <img
+        src={normalizedSrc}
+        alt={alt}
+        loading="lazy"
+        onError={() => setFailedSrc(normalizedSrc)}
+        className={cn("block w-full object-cover", className)}
+      />
     );
   }
   return (

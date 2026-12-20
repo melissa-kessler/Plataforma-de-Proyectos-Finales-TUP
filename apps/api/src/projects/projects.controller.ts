@@ -1,9 +1,12 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, ParseIntPipe, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from '@nestjs/authentication';
 import { ProjectsService } from './projects.service';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
+import { PaginationDto } from '../common/dto/pagination.dto';
+import { SearchProjectDto } from './dto/search-project.dto';
+import { PublicProjectCard } from './types/public-project-card.type';
 
 @Controller('projects')
 export class ProjectsController {
@@ -11,11 +14,39 @@ export class ProjectsController {
 
   @Public()
   @Get('catalog')
+  @ApiOperation({ summary: 'Public catalog: approved projects with public visibility' })
+  findPublicApproved(@Query() query: SearchProjectDto) {
+    return this.projectsService.findPublicApproved(query);
+  }
+
+  @Public()
+  @Get('catalog/latest')
   @ApiOperation({
-    summary: 'Public catalog: approved projects with public visibility',
+    summary: 'Get the latest approved public projects (for the home page)',
   })
-  findPublicApproved() {
-    return this.projectsService.findPublicApproved();
+  findLatestPublic(): Promise<PublicProjectCard[]> {
+    return this.projectsService.findLatestPublicApproved(3);
+  }
+
+  @Public()
+  @Get('catalog/years')
+  @ApiOperation({ summary: 'List of years with at least one approved public project' })
+  findPublicYears() {
+    return this.projectsService.findPublicYears();
+  }
+
+  @Public()
+  @Get('catalog/categories')
+  @ApiOperation({ summary: 'List of categories with at least one approved public project' })
+  findPublicCategories() {
+    return this.projectsService.findPublicCategories();
+  }
+
+  @Public()
+  @Get('catalog/technologies')
+  @ApiOperation({ summary: 'List of technologies used in at least one approved public project' })
+  findPublicTechnologies() {
+    return this.projectsService.findPublicTechnologies();
   }
 
   @Public()

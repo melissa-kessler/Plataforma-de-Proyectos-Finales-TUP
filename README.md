@@ -65,11 +65,11 @@ _El script es idempotente: si lo corrés más de una vez, no duplica registros n
 
 #### Usuarios de prueba
 
-| Rol / Estado         | Email                  | Contraseña     |
-| -------------------- | ---------------------- | -------------- |
-| **Admin (activo)**   | `admin@utn.edu.ar`     | `password1234` |
-| **Docente (activo)** | `docente@utn.edu.ar`   | `password1234` |
-| **Alumno (activo)**  | `pendiente@utn.edu.ar` | `password1234` |
+| Rol / Estado         | Email                | Contraseña     |
+| -------------------- | -------------------- | -------------- |
+| **Admin (activo)**   | `admin@utn.edu.ar`   | `password1234` |
+| **Docente (activo)** | `docente@utn.edu.ar` | `password1234` |
+| **Alumno (activo)**  | `alumno@utn.edu.ar`  | `password1234` |
 
 > **Nota sobre el seed:** Está pensado únicamente para entorno local y pruebas. Si en algún momento reseteás la base de datos con `docker compose down -v`, volvé a ejecutar este comando después de levantar los contenedores.
 

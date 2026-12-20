@@ -52,13 +52,13 @@ export { BrandLogo, NavLink, Navbar, type NavItem } from "./layout/Navbar";
 export { UserMenu } from "./layout/UserMenu";
 export { NotificationBell, type NotificationItem } from "./layout/NotificationBell";
 export { Footer, type FooterColumn } from "./layout/Footer";
+export { PublicHeader } from "./layout/PublicHeader";
+export { PublicFooter } from "./layout/PublicFooter";
 export { Hero } from "./layout/Hero";
 export { SectionHeading } from "./layout/SectionHeading";
 export { DashboardLayout } from "./layout/DashboardLayout";
 export { SplitAuthLayout } from "./layout/SplitAuthLayout";
 export { SiteLayout } from "./layout/SiteLayout";
-export { PublicHeader } from "./layout/PublicHeader";
-export { PublicFooter } from "./layout/PublicFooter";
 
 // Proyecto
 export type { ProjectSummary } from "./features/projects/types";
@@ -68,9 +68,20 @@ export { ProjectGrid } from "./features/projects/ProjectGrid";
 export { ProjectGallery, type GalleryImage } from "./features/projects/ProjectGallery";
 export { TeamList, type TeamMember } from "./features/projects/TeamList";
 export { ProjectLinks } from "./features/projects/ProjectLinks";
+export { ProjectDetail } from "./features/projects/ProjectDetail";
+export { RelatedProjects } from "./features/projects/RelatedProjects";
+export type { ProjectDetailData } from "./features/projects/detail-types";
+export { CheckList } from "./ui/CheckList";
 export { FormSection } from "./features/projects/FormSection";
 export { ReviewChecklist, type ChecklistItem } from "./features/projects/ReviewChecklist";
 export { ReviewDecisionPanel, type ReviewDecision } from "./features/projects/ReviewDecisionPanel";
+
+// Estudiantes
+export { StudentCard } from "./features/students/StudentCard";
+export { StudentList } from "./features/students/StudentList";
+export { StudentSearchBar } from "./features/students/StudentSearchBar";
+export { StudentsCta } from "./features/students/StudentsCta";
+export type { StudentSummary } from "./features/students/types";
 
 // Autenticación
 export { LoginForm, type LoginValues } from "./features/auth/LoginForm";

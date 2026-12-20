@@ -17,6 +17,7 @@ import { TechnologiesModule } from './technologies/technologies.module';
 import { MultimediaModule } from './multimedia/multimedia.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { StudentProjectsModule } from './student-projects/student-projects.module';
+import { ProfilesModule } from './profiles/profiles.module';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -77,6 +78,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     MultimediaModule,
     ReviewsModule,
     StudentProjectsModule,
+    ProfilesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/projects/catalog?foo=1"
+method: GET
+order: 6000

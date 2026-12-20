@@ -28,7 +28,10 @@ export function ProjectGallery({ images, size = "detail", className }: ProjectGa
         className={cn("rounded-card text-base", compact ? "h-[300px] rounded-xl" : "h-[440px]")}
       />
       {images.length > 1 && (
-        <ul className={cn("mt-3.5 grid list-none grid-cols-4 gap-3.5 p-0", compact && "mt-3 gap-3")}>
+        <ul
+          className={cn("mt-3.5 grid list-none gap-3.5 p-0", compact && "mt-3 gap-3")}
+          style={{ gridTemplateColumns: `repeat(${Math.min(images.length, 5)}, minmax(0, 1fr))` }}
+        >
           {images.map((img, i) => (
             <li key={i}>
               <button

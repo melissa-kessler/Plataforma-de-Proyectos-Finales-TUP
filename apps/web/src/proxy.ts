@@ -1,17 +1,41 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
     AUTH_COOKIES,
+    AUTH_UNAVAILABLE_HEADER,
+    SESSION_EXPIRED_PARAM,
+    SESSION_EXPIRED_VALUE,
     accessCookieOptions,
     refreshCookieOptions,
 } from "./lib/auth/cookies";
 import type { RefreshResponse } from "./lib/auth/types";
 
 const API_URL = process.env.API_INTERNAL_URL ?? "http://api:3001";
+const REFRESH_TIMEOUT_MS = 5000;
 
 const AUTH_ROUTES = ["/login", "/register"];
 const PROTECTED_PREFIXES = ["/dashboard", "/admin", "/perfil", "/docente"];
 
-const inflightRefreshes = new Map<string, Promise<RefreshResponse | null>>();
+type RefreshResult =
+    | { status: "ok"; tokens: RefreshResponse }
+    | { status: "invalid" }
+    | { status: "unavailable" };
+
+const inflightRefreshes = new Map<string, Promise<RefreshResult>>();
+
+function isSafeInternalPath(path: string | null): path is string {
+    return Boolean(
+        path &&
+            path.startsWith("/") &&
+            !path.startsWith("//") &&
+            !path.startsWith("/\\"),
+    );
+}
+
+function buildSanitizedRequestHeaders(request: NextRequest): Headers {
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.delete(AUTH_UNAVAILABLE_HEADER);
+    return requestHeaders;
+}
 
 function isJwtExpiringSoon(token: string, marginSeconds = 30): boolean {
     try {
@@ -27,25 +51,34 @@ function isJwtExpiringSoon(token: string, marginSeconds = 30): boolean {
     }
 }
 
-async function refreshTokensOnce(
-    refreshToken: string,
-): Promise<RefreshResponse | null> {
+async function refreshTokensOnce(refreshToken: string): Promise<RefreshResult> {
     const existing = inflightRefreshes.get(refreshToken);
     if (existing) return existing;
 
-    const promise = (async () => {
+    const promise = (async (): Promise<RefreshResult> => {
         try {
             const res = await fetch(`${API_URL}/api/auth/refresh`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ refreshToken }),
                 cache: "no-store",
+                signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
             });
 
-            if (!res.ok) return null;
-            return (await res.json()) as RefreshResponse;
+            if (res.ok) {
+                return {
+                    status: "ok",
+                    tokens: (await res.json()) as RefreshResponse,
+                };
+            }
+
+            if (res.status === 401 || res.status === 403) {
+                return { status: "invalid" };
+            }
+
+            return { status: "unavailable" };
         } catch {
-            return null;
+            return { status: "unavailable" };
         }
     })().finally(() => {
         inflightRefreshes.delete(refreshToken);
@@ -90,27 +123,55 @@ export async function proxy(request: NextRequest) {
     const remember = request.cookies.get(AUTH_COOKIES.remember)?.value === "1";
 
     const isAuthRoute = AUTH_ROUTES.some((route) => pathname.startsWith(route));
-    const isProtected = PROTECTED_PREFIXES.some((prefix) =>
-        pathname.startsWith(prefix),
+    const isProtected = PROTECTED_PREFIXES.some(
+        (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
     );
+
+    if (
+        isAuthRoute &&
+        request.nextUrl.searchParams.get(SESSION_EXPIRED_PARAM) ===
+            SESSION_EXPIRED_VALUE
+    ) {
+        const cleanUrl = new URL(pathname, request.url);
+        const nextParam = request.nextUrl.searchParams.get("next");
+        if (isSafeInternalPath(nextParam)) {
+            cleanUrl.searchParams.set("next", nextParam);
+        }
+        const res = NextResponse.redirect(cleanUrl);
+        clearAuthCookiesOnResponse(res);
+        return res;
+    }
+
+    const requestHeaders = buildSanitizedRequestHeaders(request);
 
     let hasValidSession = Boolean(
         accessToken && !isJwtExpiringSoon(accessToken),
     );
     let refreshed: RefreshResponse | null = null;
     let shouldClear = false;
+    let backendUnavailable = false;
 
     if (!hasValidSession && refreshToken && !isPrefetch) {
-        refreshed = await refreshTokensOnce(refreshToken);
-        if (refreshed) {
+        const refreshResult = await refreshTokensOnce(refreshToken);
+        if (refreshResult.status === "ok") {
+            refreshed = refreshResult.tokens;
             hasValidSession = true;
-        } else {
+        } else if (refreshResult.status === "invalid") {
             shouldClear = true;
+        } else {
+            backendUnavailable = true;
         }
     }
 
     if (isProtected && !hasValidSession) {
-        if (isPrefetch) return NextResponse.next();
+        if (isPrefetch) {
+            return NextResponse.next({ request: { headers: requestHeaders } });
+        }
+
+        if (backendUnavailable) {
+            requestHeaders.set(AUTH_UNAVAILABLE_HEADER, "1");
+            return NextResponse.next({ request: { headers: requestHeaders } });
+        }
 
         const loginUrl = new URL("/login", request.url);
         loginUrl.searchParams.set("next", `${pathname}${search}`);
@@ -129,7 +190,6 @@ export async function proxy(request: NextRequest) {
         request.cookies.set(AUTH_COOKIES.access, refreshed.accessToken);
         request.cookies.set(AUTH_COOKIES.refresh, refreshed.refreshToken);
 
-        const requestHeaders = new Headers(request.headers);
         requestHeaders.set("cookie", request.cookies.toString());
 
         const res = NextResponse.next({ request: { headers: requestHeaders } });
@@ -137,7 +197,10 @@ export async function proxy(request: NextRequest) {
         return res;
     }
 
-    const res = NextResponse.next();
+    if (backendUnavailable) {
+        requestHeaders.set(AUTH_UNAVAILABLE_HEADER, "1");
+    }
+    const res = NextResponse.next({ request: { headers: requestHeaders } });
     if (shouldClear) clearAuthCookiesOnResponse(res);
     return res;
 }
