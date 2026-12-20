@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import { signOutAction } from "@/actions/auth";
+import { NotificationsBell } from "@/app/_components/notifications-bell";
 import { Navbar, TopBar, UserMenu } from "@/components";
 import { ROUTES } from "@/constants";
 import type { UserRole } from "@/lib/auth/types";
@@ -27,9 +28,11 @@ const TOP_BAR_BY_ROLE: Record<
 export function DashboardHeaderClient({
   name,
   primaryRole,
+  initialUnreadCount,
 }: {
   name: string;
   primaryRole: UserRole;
+  initialUnreadCount: number;
 }) {
   const [isPending, startTransition] = useTransition();
   const topBar = TOP_BAR_BY_ROLE[primaryRole];
@@ -49,7 +52,10 @@ export function DashboardHeaderClient({
         links={[{ label: "Ver sitio público ↗", href: ROUTES.home }]}
       />
       <Navbar links={[]}>
-        <UserMenu name={name} onLogout={handleLogout} />
+        <div className="flex items-center gap-4">
+          <NotificationsBell initialUnreadCount={initialUnreadCount} />
+          <UserMenu name={name} onLogout={handleLogout} />
+        </div>
       </Navbar>
     </>
   );

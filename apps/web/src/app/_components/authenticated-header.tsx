@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import { usePathname } from "next/navigation";
+import { NotificationsBell } from "@/app/_components/notifications-bell";
 import { Navbar, TopBar, UserMenu } from "@/components";
 import {
   NAV_LINKS,
@@ -22,9 +23,11 @@ function resolvePrimaryRole(roles: UserRole[]): Role {
 export function AuthenticatedHeader({
   name,
   roles,
+  initialUnreadCount,
 }: {
   name: string;
   roles: UserRole[];
+  initialUnreadCount: number;
 }) {
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
@@ -57,7 +60,10 @@ export function AuthenticatedHeader({
         tone={role === "admin" ? "dark" : "brand"}
       />
       <Navbar links={links}>
-        <UserMenu name={name} onLogout={handleLogout} />
+        <div className="flex items-center gap-4">
+          <NotificationsBell initialUnreadCount={initialUnreadCount} />
+          <UserMenu name={name} onLogout={handleLogout} />
+        </div>
       </Navbar>
     </>
   );
