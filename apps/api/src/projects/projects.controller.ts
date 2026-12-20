@@ -7,6 +7,9 @@ import { UpdateProjectDto } from './dto/update-project.dto';
 import { PaginationDto } from '../common/dto/pagination.dto';
 import { SearchProjectDto } from './dto/search-project.dto';
 import { PublicProjectCard } from './types/public-project-card.type';
+import { FindAdminProjectsQueryDto } from './dto/find-admin-projects-query.dto';
+import { Can } from '@nestjs/authorization';
+import { ProjectPolicy } from './project.policy';
 
 @Controller('projects')
 export class ProjectsController {
@@ -54,6 +57,13 @@ export class ProjectsController {
   @ApiOperation({ summary: 'Detail of a project from the public catalog' })
   findPublicById(@Param('id', ParseIntPipe) id: number) {
     return this.projectsService.findPublicById(id);
+  }
+
+  @Get('admin')
+  @Can(ProjectPolicy, 'viewAll')
+  @ApiOperation({ summary: 'Admin list of all projects' })
+  findAllForAdmin(@Query() query: FindAdminProjectsQueryDto) {
+    return this.projectsService.findAllForAdmin(query);
   }
 
   // @Post()

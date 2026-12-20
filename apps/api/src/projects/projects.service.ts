@@ -9,6 +9,7 @@ import { paginate, type PaginatedResult } from '../common/pagination';
 import type { PaginationDto } from '../common/dto/pagination.dto';
 import type { SearchProjectDto } from './dto/search-project.dto';
 import type { PublicProjectCard } from './types/public-project-card.type';
+import { FindAdminProjectsQueryDto } from './dto/find-admin-projects-query.dto';
 
 const PUBLIC_APPROVED: FindOptionsWhere<Project> = {
   isPublic: true,
@@ -26,6 +27,15 @@ const DETAIL_RELATIONS = {
   reviewer: true,
   members: { profile: true },
 };
+
+export interface AdminProjectRow {
+  id: number;
+  title: string;
+  year: number;
+  isPublic: boolean;
+  status: string;
+  creator: { id: string; firstName: string; lastName: string };
+}
 
 const escapeLike = (value: string): string => value.replace(/[\\%_]/g, '\\$&');
 
@@ -241,6 +251,49 @@ export class ProjectsService {
         .sort((a, b) => a.name.localeCompare(b.name)),
       coverUrl: cover?.url ?? null,
     };
+  }
+
+  async findAllForAdmin(
+    query: FindAdminProjectsQueryDto,
+  ): Promise<PaginatedResult<AdminProjectRow>> {
+    const { skip, take } = query;
+    const search = query.search?.trim();
+
+    const qb = this.projectsRepository
+      .createQueryBuilder('project')
+      .innerJoinAndSelect('project.publicationStatus', 'status')
+      .innerJoin('project.creator', 'creator')
+      .addSelect(['creator.id', 'creator.firstName', 'creator.lastName']);
+
+    if (search) {
+      qb.where('project.title ILIKE :search', {
+        search: `%${escapeLike(search)}%`,
+      });
+    }
+
+    const [projects, total] = await qb
+      .orderBy('project.createdAt', 'DESC')
+      .addOrderBy('project.id', 'DESC')
+      .skip(skip)
+      .take(take)
+      .getManyAndCount();
+
+    return paginate(
+      projects.map((project) => ({
+        id: project.id,
+        title: project.title,
+        year: project.year,
+        isPublic: project.isPublic,
+        status: project.publicationStatus.name,
+        creator: {
+          id: project.creator.id,
+          firstName: project.creator.firstName,
+          lastName: project.creator.lastName,
+        },
+      })),
+      total,
+      query,
+    );
   }
 
   // create(createProjectDto: CreateProjectDto) {
