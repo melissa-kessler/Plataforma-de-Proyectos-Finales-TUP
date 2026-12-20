@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/profiles/89dd7642-fa1c-4de5-b2a9-6bf5f3441fb3"
+method: GET
+order: 4000

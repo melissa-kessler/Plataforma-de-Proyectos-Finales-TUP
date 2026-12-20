@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/users"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"firstName\": \"Usuario\",\r
+
+    \    \"lastName\": \"de Postman\",\r
+
+    \    \"email\": \"usuario.de.postman@example.com\",\r
+
+    \    \"roles\": [\"student\"]\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+order: 2011

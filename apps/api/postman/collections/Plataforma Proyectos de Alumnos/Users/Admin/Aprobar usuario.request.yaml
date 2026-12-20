@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/users/{{studentId}}/approve"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"roles\": [\"student\"]\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+order: 3000

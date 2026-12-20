@@ -1,0 +1,32 @@
+$kind: http-request
+name: Registrar usuario
+url: "{{baseUrl}}/auth/sign-up"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"firstName\": \"Usuario\",\r
+
+    \    \"lastName\": \"de Postman\",\r
+
+    \    \"email\": \"usuario.de.postman@example.com\",\r
+
+    \    \"password\": \"87654321\"\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: "if (pm.response.code === 201) {\r
+
+      \  const user = pm.response.json();\r
+
+      \  if (user.id) {\r
+
+      \    pm.collectionVariables.set('pendingUserId', user.id);\r
+
+      \  }\r
+
+      }"
+    language: text/javascript
+order: 4000

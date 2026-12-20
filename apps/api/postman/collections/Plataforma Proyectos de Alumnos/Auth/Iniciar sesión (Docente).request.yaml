@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/sign-in"
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"email\": \"docente@utn.edu.ar\",\r
+
+    \    \"password\": \"password1234\"\r
+
+    }"
+scripts:
+  - type: afterResponse
+    code: |-
+      if (pm.response.code === 200 || pm.response.code === 201) {
+        const body = pm.response.json();
+
+        if (body.accessToken) {
+          pm.collectionVariables.set('accessToken', body.accessToken);
+        }
+        if (body.refreshToken) {
+          pm.collectionVariables.set('refreshToken', body.refreshToken);
+        }
+      }
+    language: text/javascript
+order: 2000

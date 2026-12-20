@@ -1,0 +1,33 @@
+$kind: http-request
+url: "{{baseUrl}}/users"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+scripts:
+  - type: afterResponse
+    code: "if (pm.response.code === 200) {\r
+
+      \  const { data } = pm.response.json();\r
+
+      \r
+
+      \  const admin = data.find((u) => u.roles.includes('admin'));\r
+
+      \  const professor = data.find((u) => u.roles.includes('professor'));\r
+
+      \  const student = data.find((u) => u.roles.includes('student'));\r
+
+      \r
+
+      \  if (admin) pm.collectionVariables.set('adminId', admin.id);\r
+
+      \  if (professor) pm.collectionVariables.set('professorId',
+      professor.id);\r
+
+      \  if (student) pm.collectionVariables.set('studentId', student.id);\r
+
+      }"
+    language: text/javascript
+order: 1000

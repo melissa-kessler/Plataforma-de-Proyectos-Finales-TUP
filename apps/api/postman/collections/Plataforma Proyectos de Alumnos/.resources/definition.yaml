@@ -1,0 +1,10 @@
+$kind: collection
+description: ""
+variables:
+  adminId: ""
+  professorId: ""
+  studentId: ""
+  baseUrl: ""
+  projectId: ""
+  accessToken: ""
+  refreshToken: ""
