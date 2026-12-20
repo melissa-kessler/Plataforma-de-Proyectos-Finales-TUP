@@ -14,7 +14,7 @@ import {
 } from "@/components";
 import { ROUTES } from "@/constants";
 import { saveProjectAction } from "@/actions/student-projects";
-import type { CatalogOption, ProjectFormValues } from "@/lib/student-projects/types";
+import type { ApiProjectStatus, CatalogOption, ProjectFormValues } from "@/lib/student-projects/types";
 
 type Props = {
     categories: CatalogOption[];
@@ -22,12 +22,15 @@ type Props = {
     /** Para editar (parte C): el proyecto y sus datos actuales. */
     projectId?: number;
     initial?: ProjectFormValues;
+    /** Estado actual al editar: cambia los botones y los avisos. */
+    status?: ApiProjectStatus;
 };
 
 const currentYear = new Date().getFullYear();
 
 /** Formulario de carga / edición del proyecto del alumno. */
-export function ProjectForm({ categories, technologies, projectId, initial }: Props) {
+export function ProjectForm({ categories, technologies, projectId, initial, status }: Props) {
+    const isApproved = status === "approved";
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
     const [error, setError] = useState<string | null>(null);
@@ -71,6 +74,12 @@ export function ProjectForm({ categories, technologies, projectId, initial }: Pr
 
     return (
         <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+            {isApproved && (
+                <Alert tone="warning" title="Tu proyecto ya está aprobado y publicado.">
+                    Si guardás cambios, vuelve a revisión y sale del catálogo hasta que el docente lo apruebe de nuevo.
+                </Alert>
+            )}
+
             {error && (
                 <Alert tone="error" role="alert" title="No se pudo guardar">
                     {error}
@@ -141,23 +150,34 @@ export function ProjectForm({ categories, technologies, projectId, initial }: Pr
                 />
             </FormSection>
 
-            <FormSection n={4} title="Autorización">
-                <Checkbox
-                    name="acceptAuthorship"
-                    label="Declaro que este proyecto es de mi autoría y autorizo su publicación en la plataforma si es aprobado."
-                />
-                <p className="text-sm text-ink-muted">
-                    Solo hace falta para enviarlo a revisión. Podés guardarlo como borrador sin tildarla.
-                </p>
-            </FormSection>
+            {!isApproved && (
+                <FormSection n={4} title="Autorización">
+                    <Checkbox
+                        name="acceptAuthorship"
+                        label="Declaro que este proyecto es de mi autoría y autorizo su publicación en la plataforma si es aprobado."
+                    />
+                    <p className="text-sm text-ink-muted">
+                        Solo hace falta para enviarlo a revisión. Podés guardar los cambios sin tildarla.
+                    </p>
+                </FormSection>
+            )}
 
             <div className="flex flex-wrap justify-end gap-3">
-                <Button type="submit" name="intent" value="draft" variant="outline" disabled={isPending}>
-                    Guardar borrador
-                </Button>
-                <Button type="submit" name="intent" value="submit" disabled={isPending}>
-                    {isPending ? "Guardando…" : "Enviar a revisión"}
-                </Button>
+                {isApproved ? (
+                    // Aprobado: guardar ya lo manda a revisión (lo hace la API), no hay "enviar"
+                    <Button type="submit" name="intent" value="draft" disabled={isPending}>
+                        {isPending ? "Guardando…" : "Guardar y volver a revisión"}
+                    </Button>
+                ) : (
+                    <>
+                        <Button type="submit" name="intent" value="draft" variant="outline" disabled={isPending}>
+                            {projectId ? "Guardar cambios" : "Guardar borrador"}
+                        </Button>
+                        <Button type="submit" name="intent" value="submit" disabled={isPending}>
+                            {isPending ? "Guardando…" : status === "observed" ? "Reenviar a revisión" : "Enviar a revisión"}
+                        </Button>
+                    </>
+                )}
             </div>
         </form>
     );

@@ -104,6 +104,7 @@ export class ReviewsService {
       name: DECISION_TO_STATUS[dto.decision],
     });
     project.publicationStatus = newStatus;
+    project.isPublic = newStatus.name === PublicationStatusName.APPROVED;
     project.reviewedAt = new Date();
     project.reviewComments = dto.comment ?? null;
     await this.projectsRepository.save(project);

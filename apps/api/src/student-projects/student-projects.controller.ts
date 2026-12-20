@@ -1,4 +1,4 @@
-import { Body, Controller, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import type { SafeUser } from '../users/entities/user.entity';
@@ -18,7 +18,14 @@ export class StudentProjectsController {
     return this.studentProjectsService.create(dto, user);
   }
 
-  /** PUT /api/my-projects/:projectId: guardar cambios (borrador u observado) */
+  /** GET /api/my-projects/:projectId: datos para el formulario de edición */
+  @Get(':projectId')
+  @Can(StudentProjectPolicy, 'manageOwn')
+  findForEdit(@Param('projectId', ParseIntPipe) projectId: number, @CurrentUser() user: SafeUser) {
+    return this.studentProjectsService.findForEdit(projectId, user);
+  }
+
+  /** PUT /api/my-projects/:projectId: guardar cambios (borrador, observado o aprobado) */
   @Put(':projectId')
   @Can(StudentProjectPolicy, 'manageOwn')
   update(

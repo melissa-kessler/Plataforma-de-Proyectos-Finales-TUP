@@ -15,11 +15,14 @@ import { User, UserRole, UserStatus, type SafeUser } from '../users/entities/use
 import { SaveProjectDto } from './dto/save-project.dto';
 import { SubmitProjectDto } from './dto/submit-project.dto';
 
-/** Estados en los que el alumno puede editar su proyecto. */
+/** Estados en los que el alumno puede enviar su proyecto a revisión. */
 const EDITABLE: PublicationStatusName[] = [
   PublicationStatusName.DRAFT,
   PublicationStatusName.OBSERVED,
 ];
+
+/** Estados en los que el alumno puede guardar cambios (aprobado vuelve a revisión). */
+const UPDATABLE: PublicationStatusName[] = [...EDITABLE, PublicationStatusName.APPROVED];
 
 @Injectable()
 export class StudentProjectsService {
@@ -67,8 +70,8 @@ export class StudentProjectsService {
   /** El alumno guarda cambios. Solo si es suyo y está en borrador u observado. */
   async update(projectId: number, dto: SaveProjectDto, student: SafeUser) {
     const project = await this.findOwn(projectId, student);
-    if (!EDITABLE.includes(project.publicationStatus.name)) {
-      throw new ConflictException('Solo podés editar un proyecto en borrador u observado');
+    if (!UPDATABLE.includes(project.publicationStatus.name)) {
+      throw new ConflictException('No podés editar un proyecto en revisión o rechazado');
     }
     const technologies = await this.findTechnologies(dto.technologyIds);
     await this.checkCategory(dto.categoryId);
@@ -82,6 +85,16 @@ export class StudentProjectsService {
       category: dto.categoryId ? { id: dto.categoryId } : null,
       technologies,
     });
+
+    // Si ya estaba aprobado, el cambio lo tiene que volver a ver el docente:
+    // vuelve a "en revisión" y sale del catálogo hasta que lo aprueben de nuevo.
+    if (project.publicationStatus.name === PublicationStatusName.APPROVED) {
+      project.publicationStatus = await this.statusRepository.findOneByOrFail({
+        name: PublicationStatusName.PENDING,
+      });
+      project.isPublic = false;
+      project.submittedAt = new Date();
+    }
     await this.projectsRepository.save(project);
 
     return { id: project.id, status: project.publicationStatus.name };
@@ -112,6 +125,28 @@ export class StudentProjectsService {
   }
 
   /** Busca un proyecto del alumno. Si no existe o es de otro → 404. */
+  /** Datos del proyecto para precargar el formulario de edición (ids, no nombres). */
+  async findForEdit(projectId: number, student: SafeUser) {
+    const project = await this.projectsRepository.findOne({
+      where: { id: projectId, creator: { id: student.id } },
+      relations: { publicationStatus: true, category: true, technologies: true },
+    });
+    if (!project) {
+      throw new NotFoundException('Proyecto no encontrado');
+    }
+    return {
+      id: project.id,
+      status: project.publicationStatus.name,
+      title: project.title,
+      description: project.description,
+      year: project.year,
+      categoryId: project.category?.id ?? null,
+      technologyIds: project.technologies.map((t) => t.id),
+      repositoryUrl: project.repositoryUrl,
+      demoUrl: project.demoUrl,
+    };
+  }
+
   private async findOwn(projectId: number, student: SafeUser) {
     const project = await this.projectsRepository.findOne({
       where: { id: projectId, creator: { id: student.id } },

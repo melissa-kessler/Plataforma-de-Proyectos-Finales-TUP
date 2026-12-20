@@ -1,8 +1,9 @@
 import "server-only";
 import { cache } from "react";
-import { apiFetch } from "@/lib/api/server-client";
+import { notFound } from "next/navigation";
+import { apiFetch, ApiError } from "@/lib/api/server-client";
 import { requireRole } from "@/lib/auth/dal";
-import type { CatalogOption } from "./types";
+import type { CatalogOption, EditableProject } from "./types";
 
 /** Categorías y tecnologías para los selectores del formulario (rutas públicas). */
 export const getProjectFormOptions = cache(async () => {
@@ -14,4 +15,17 @@ export const getProjectFormOptions = cache(async () => {
     ]);
 
     return { categories, technologies };
+});
+
+/** Proyecto del alumno para editar. Si no es suyo o no existe → página 404. */
+export const getMyProjectForEdit = cache(async (id: string): Promise<EditableProject> => {
+    await requireRole(["student"]);
+    try {
+        return await apiFetch<EditableProject>(`/api/my-projects/${id}`);
+    } catch (err) {
+        if (err instanceof ApiError && (err.status === 404 || err.status === 400)) {
+            notFound();
+        }
+        throw err;
+    }
 });
