@@ -15,6 +15,7 @@ export enum NotificationType {
   PROJECT_SUBMITTED = 'project_submitted',
   PROJECT_APPROVED = 'project_approved',
   PROJECT_REJECTED = 'project_rejected',
+  PROJECT_OBSERVED = 'project_observed',
 }
 
 @Entity('notifications')

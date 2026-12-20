@@ -4,6 +4,10 @@ import { UsersService } from '../users/users.service';
 import { OnEvent } from '@nestjs/event-emitter';
 import {
   DOMAIN_EVENTS,
+  ProjectApprovedEvent,
+  ProjectObservedEvent,
+  ProjectRejectedEvent,
+  ProjectSubmittedEvent,
   UserApprovedEvent,
   UserPendingEvent,
 } from '../common/events/domain-events';
@@ -57,6 +61,106 @@ export class NotificationsListener {
     } catch (error) {
       this.logger.error(
         `Error creando notificación user.approved para ${event.userId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+
+  @OnEvent(DOMAIN_EVENTS.PROJECT_SUBMITTED)
+  async handleProjectSubmitted(event: ProjectSubmittedEvent) {
+    try {
+      await this.notificationsService.create({
+        recipientId: event.reviewerId,
+        type: NotificationType.PROJECT_SUBMITTED,
+        title: 'Nuevo proyecto enviado a revisión',
+        message: `${event.creatorName} envió el proyecto "${event.projectTitle}" a revisión.`,
+        link: `/proyectos/${event.projectId}`,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Error creando notificación project.submitted para el proyecto ${event.projectId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+
+  @OnEvent(DOMAIN_EVENTS.PROJECT_APPROVED)
+  async handleProjectApproved(event: ProjectApprovedEvent) {
+    try {
+      const uniqueStudentIds = [...new Set(event.studentIds)];
+
+      if (uniqueStudentIds.length === 0) return;
+
+      await this.notificationsService.createMany(
+        uniqueStudentIds.map((studentId) => ({
+          recipientId: studentId,
+          type: NotificationType.PROJECT_APPROVED,
+          title: 'Proyecto aprobado',
+          message: `Tu proyecto "${event.projectTitle}" fue aprobado.`,
+          link: `/proyectos/${event.projectId}`,
+        })),
+      );
+    } catch (error) {
+      this.logger.error(
+        `Error creando notificación project.approved para el proyecto ${event.projectId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+
+  @OnEvent(DOMAIN_EVENTS.PROJECT_REJECTED)
+  async handleProjectRejected(event: ProjectRejectedEvent) {
+    try {
+      const uniqueStudentIds = [...new Set(event.studentIds)];
+
+      if (uniqueStudentIds.length === 0) return;
+
+      const comments = event.reviewComments?.trim();
+      const message = comments
+        ? `Tu proyecto "${event.projectTitle}" fue rechazado. Comentarios: ${comments}`
+        : `Tu proyecto "${event.projectTitle}" fue rechazado.`;
+
+      await this.notificationsService.createMany(
+        uniqueStudentIds.map((studentId) => ({
+          recipientId: studentId,
+          type: NotificationType.PROJECT_REJECTED,
+          title: 'Proyecto rechazado',
+          message,
+          link: `/proyectos/${event.projectId}`,
+        })),
+      );
+    } catch (error) {
+      this.logger.error(
+        `Error creando notificación project.rejected para el proyecto ${event.projectId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+
+  @OnEvent(DOMAIN_EVENTS.PROJECT_OBSERVED)
+  async handleProjectObserved(event: ProjectObservedEvent) {
+    try {
+      const uniqueStudentIds = [...new Set(event.studentIds)];
+
+      if (uniqueStudentIds.length === 0) return;
+
+      const comments = event.reviewComments?.trim();
+      const message = comments
+        ? `Tu proyecto "${event.projectTitle}" recibió una nueva observación: ${comments}`
+        : `Tu proyecto "${event.projectTitle}" recibió una nueva observación.`;
+
+      await this.notificationsService.createMany(
+        uniqueStudentIds.map((studentId) => ({
+          recipientId: studentId,
+          type: NotificationType.PROJECT_OBSERVED,
+          title: 'Nueva observación en tu proyecto',
+          message,
+          link: `/proyectos/${event.projectId}`,
+        })),
+      );
+    } catch (error) {
+      this.logger.error(
+        `Error creando notificación project.observed para el proyecto ${event.projectId}`,
         error instanceof Error ? error.stack : String(error),
       );
     }
