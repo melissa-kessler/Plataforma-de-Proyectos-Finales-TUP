@@ -130,7 +130,7 @@ export const LIMITS = {
 export const ROUTES = {
   home: "/",
   projects: "/proyectos",
-  project: (id: string) => `/proyectos/${id}`,
+  project: (id: string | number) => `/proyectos/${id}`,
   students: "/estudiantes",
   student: (id: string) => `/estudiantes/${id}`,
   login: "/login",
@@ -145,6 +145,7 @@ export const ROUTES = {
   review: (id: string) => `/docente/revision/${id}`,
   adminPanel: "/admin",
   adminUsers: "/admin/usuarios",
+  adminProjects: "/admin/proyectos",
 } as const;
 
 /* ───────────── Navegación por rol ───────────── */

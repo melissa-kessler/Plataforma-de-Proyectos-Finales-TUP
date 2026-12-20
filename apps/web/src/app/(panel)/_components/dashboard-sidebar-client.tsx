@@ -48,6 +48,9 @@ export function DashboardSidebarClient({
   const isUsersActive =
     pathname === ROUTES.adminUsers ||
     pathname.startsWith(`${ROUTES.adminUsers}/`);
+  const isProjectsActive =
+    pathname === ROUTES.adminProjects ||
+    pathname.startsWith(`${ROUTES.adminProjects}/`);
   const isProfileActive = pathname === ROUTES.profile;
 
   const noteTitle =
@@ -80,7 +83,16 @@ export function DashboardSidebarClient({
               />
             );
           }
-
+          if (item === "Proyectos") {
+            return (
+              <SidebarItem
+                key={item}
+                label={item}
+                href={ROUTES.adminProjects}
+                active={isProjectsActive}
+              />
+            );
+          }
           return <DisabledSidebarItem key={item} label={item} />;
         })}
 
