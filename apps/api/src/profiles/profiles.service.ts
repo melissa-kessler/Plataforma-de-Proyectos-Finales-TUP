@@ -35,7 +35,6 @@ export interface MyProfile extends PublicProfileDetail {
 
 export interface PublicSkill {
   name: string;
-  count: number;
 }
 
 @Injectable()
@@ -150,7 +149,7 @@ export class ProfilesService {
     }
     if (query.skills?.length) {
       qb.andWhere(
-        'ARRAY(SELECT LOWER(s) FROM unnest(profile.skills) AS s) && :skills::text[]',
+        'ARRAY(SELECT LOWER(s) FROM unnest(profile.skills) AS s) @> :skills::text[]',
         { skills: query.skills.map((s) => s.toLowerCase()) },
       );
     }
@@ -250,9 +249,9 @@ export class ProfilesService {
     const params: unknown[] = [UserStatus.ACTIVE];
     if (role) params.push(role);
 
-    const rows: { name: string; count: number }[] =
+    const rows: { name: string }[] =
       await this.profilesRepository.query(
-        `SELECT MIN(skill) AS name, COUNT(*)::int AS count
+        `SELECT MIN(skill) AS name
         FROM profiles p
         INNER JOIN users u ON u.id = p.user_id
         CROSS JOIN LATERAL unnest(p.skills) AS skill
@@ -260,7 +259,7 @@ export class ProfilesService {
           AND u.status = $1
           ${role ? 'AND $2 = ANY(u.roles)' : ''}
         GROUP BY LOWER(skill)
-        ORDER BY count DESC, LOWER(skill) ASC
+        ORDER BY LOWER(skill) ASC
         LIMIT 50`,
         params,
       );
