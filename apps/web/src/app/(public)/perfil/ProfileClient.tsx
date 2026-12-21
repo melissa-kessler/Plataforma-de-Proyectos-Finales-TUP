@@ -300,7 +300,7 @@ export function ProfileClient({
                 title={fullName}
                 description={profile.position ?? undefined}
                 aside={
-                    <div className="flex md:justify-end">
+                    <div className="flex flex-wrap items-center gap-3">
                         <Button
                             type="button"
                             variant="white"
