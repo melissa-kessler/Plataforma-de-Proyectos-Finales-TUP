@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{baseUrl}}/categories"
+method: POST
+body:
+  type: json
+  content: '{"name":"  Postman - Categoría {{$guid}}  "}'
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Crea la categoría", function () {
+        pm.response.to.have.status(201);
+      });
+      if (pm.response.code === 201) {
+        const category = pm.response.json();
+        pm.collectionVariables.set("categoryId", String(category.id));
+        pm.collectionVariables.set("categoryName", category.name);
+      }
+    language: text/javascript
+order: 1000

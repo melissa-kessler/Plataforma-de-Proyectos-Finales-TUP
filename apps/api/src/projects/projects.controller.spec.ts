@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ProjectsController } from './projects.controller';
 import { ProjectsService } from './projects.service';
+import { FindAdminProjectsQueryDto } from './dto/find-admin-projects-query.dto';
 
 describe('ProjectsController', () => {
   let controller: ProjectsController;
@@ -13,6 +14,7 @@ describe('ProjectsController', () => {
     findPublicCategories: jest.fn(),
     findPublicTechnologies: jest.fn(),
     findPublicById: jest.fn(),
+    findAllForAdmin: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -88,5 +90,21 @@ describe('ProjectsController', () => {
     await expect(controller.findPublicById(99)).rejects.toThrow(
       NotFoundException,
     );
+  });
+
+  it('findAllForAdmin debería pasar los filtros al servicio', async () => {
+    const query = Object.assign(new FindAdminProjectsQueryDto(), {
+      page: 2,
+      limit: 5,
+      search: 'turnos',
+      status: 'approved',
+      visibility: 'public',
+      order: 'asc',
+    });
+    const expected = { data: [{ id: 1 }], meta: { total: 1 } };
+    service.findAllForAdmin.mockResolvedValue(expected);
+
+    await expect(controller.findAllForAdmin(query)).resolves.toEqual(expected);
+    expect(service.findAllForAdmin).toHaveBeenCalledWith(query);
   });
 });
