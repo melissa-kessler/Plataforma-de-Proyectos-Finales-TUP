@@ -91,6 +91,7 @@ const makeProfileRepoMock = (qb: QueryBuilderMock) => ({
   create: jest.fn(),
   save: jest.fn(),
   createQueryBuilder: jest.fn().mockReturnValue(qb),
+  query: jest.fn(),
 });
 
 type ProfileRepoMock = ReturnType<typeof makeProfileRepoMock>;
@@ -515,6 +516,21 @@ describe('ProfilesService', () => {
         { role: UserRole.PROFESSOR },
       );
     });
+
+    it('deberia filtrar por habilidades normalizadas cuando se especifican', async () => {
+      const query = Object.assign(makeQuery(), {
+        skills: ['TypeScript', 'REACT'],
+      });
+      queryBuilderMock.getManyAndCount.mockResolvedValue([[], 0]);
+
+      await service.findPublic(query);
+
+      expect(queryBuilderMock.andWhere).toHaveBeenNthCalledWith(
+        2,
+        'ARRAY(SELECT LOWER(s) FROM unnest(profile.skills) AS s) @> :skills::text[]',
+        { skills: ['typescript', 'react'] },
+      );
+    });
   });
 
   describe('findPublicByUserId', () => {
@@ -582,6 +598,34 @@ describe('ProfilesService', () => {
       expect(
         projectsServiceMock.findPublicApprovedByMemberId,
       ).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findPublicSkills', () => {
+    it('deberia listar las habilidades públicas de usuarios activos sin filtrar por rol', async () => {
+      const skills = [{ name: 'Angular' }, { name: 'React' }];
+      profileRepoMock.query.mockResolvedValue(skills);
+
+      await expect(service.findPublicSkills()).resolves.toEqual(skills);
+      expect(profileRepoMock.query).toHaveBeenCalledWith(
+        expect.stringContaining('WHERE p.is_public = true'),
+        [UserStatus.ACTIVE],
+      );
+      expect(profileRepoMock.query.mock.calls[0][0]).not.toContain(
+        'AND $2 = ANY(u.roles)',
+      );
+    });
+
+    it('deberia agregar el filtro de rol cuando se especifica', async () => {
+      profileRepoMock.query.mockResolvedValue([{ name: 'React' }]);
+
+      await expect(
+        service.findPublicSkills(UserRole.STUDENT),
+      ).resolves.toEqual([{ name: 'React' }]);
+      expect(profileRepoMock.query).toHaveBeenCalledWith(
+        expect.stringContaining('AND $2 = ANY(u.roles)'),
+        [UserStatus.ACTIVE, UserRole.STUDENT],
+      );
     });
   });
 });
