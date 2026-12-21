@@ -1,7 +1,7 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
-import { PaginationDto } from '../common/dto/pagination.dto';
+import { SearchUsersDto } from './dto/search-users.dto';
 import { UserRole, UserStatus, type SafeUser } from './entities/user.entity';
 
 const makeSafeUser = (overrides: Partial<SafeUser> = {}): SafeUser => ({
@@ -69,28 +69,36 @@ describe('UsersController', () => {
     expect(result).toEqual(created);
   });
 
-  it('deberia delegar el listado de usuarios con paginacion', async () => {
-    const pagination = new PaginationDto();
+  it('deberia delegar el listado de usuarios con paginacion y busqueda', async () => {
+    const query = Object.assign(new SearchUsersDto(), {
+      page: 1,
+      limit: 10,
+      search: 'Perez Ana',
+    });
     const expected = { data: [makeSafeUser()], meta: { total: 1 } };
     usersServiceMock.findAll.mockResolvedValue(expected);
 
-    const result = await controller.findAll(pagination);
+    const result = await controller.findAll(query);
 
-    expect(usersServiceMock.findAll).toHaveBeenCalledWith(pagination);
+    expect(usersServiceMock.findAll).toHaveBeenCalledWith(query);
     expect(result).toEqual(expected);
   });
 
-  it('deberia delegar el listado de solicitudes pendientes con paginacion', async () => {
-    const pagination = new PaginationDto();
+  it('deberia delegar el listado de solicitudes pendientes con paginacion y busqueda', async () => {
+    const query = Object.assign(new SearchUsersDto(), {
+      page: 1,
+      limit: 10,
+      search: 'alumno@utn',
+    });
     const expected = {
       data: [makeSafeUser({ status: UserStatus.PENDING })],
       meta: { total: 1 },
     };
     usersServiceMock.findPending.mockResolvedValue(expected);
 
-    const result = await controller.findPending(pagination);
+    const result = await controller.findPending(query);
 
-    expect(usersServiceMock.findPending).toHaveBeenCalledWith(pagination);
+    expect(usersServiceMock.findPending).toHaveBeenCalledWith(query);
     expect(result).toEqual(expected);
   });
 
