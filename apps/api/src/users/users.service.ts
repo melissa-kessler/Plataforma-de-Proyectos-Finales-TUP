@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ArrayContains, Not, Repository } from 'typeorm';
+import { Brackets, Repository } from 'typeorm';
 import { PasswordHasher, TokenService } from '@nestjs/authentication';
 import { Mailer } from '@nestjs/mail';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -22,7 +22,7 @@ import type { SignUpDto } from '../auth/dto/sign-up.dto';
 import type { CreateUserDto } from './dto/create-user.dto';
 import type { UpdateUserDto } from './dto/update-user.dto';
 import type { UpdateUserRolesDto } from './dto/update-user-roles.dto';
-import type { PaginationDto } from '../common/dto/pagination.dto';
+import type { SearchUsersDto } from './dto/search-users.dto';
 import type { ApproveUserDto } from './dto/approve-user.dto';
 import { paginate, type PaginatedResult } from '../common/pagination';
 import { ProfilesService } from '../profiles/profiles.service';
@@ -33,6 +33,8 @@ import {
   UserApprovedEvent,
   UserPendingEvent,
 } from '../common/events/domain-events';
+
+const escapeLike = (value: string): string => value.replace(/[\\%_]/g, '\\$&');
 
 @Injectable()
 export class UsersService {
@@ -153,32 +155,60 @@ export class UsersService {
     return safeUser;
   }
 
-  async findAll(pagination: PaginationDto): Promise<PaginatedResult<SafeUser>> {
-    const { skip, take } = pagination;
+  private async findPaginatedByStatus(
+    whereSql: string,
+    status: UserStatus,
+    query: SearchUsersDto,
+  ): Promise<PaginatedResult<SafeUser>> {
+    const qb = this.usersRepository
+      .createQueryBuilder('user')
+      .where(whereSql, { status });
 
-    const [data, total] = await this.usersRepository.findAndCount({
-      where: { status: Not(UserStatus.PENDING) },
-      skip,
-      take,
-      order: { createdAt: 'DESC', id: 'ASC' },
+    const words = (query.search ?? '').split(/\s+/).filter(Boolean).slice(0, 5);
+    words.forEach((word, i) => {
+      const paramName = `w${i}`;
+      const pattern = `%${escapeLike(word)}%`;
+
+      qb.andWhere(
+        new Brackets((subQb) => {
+          subQb
+            .where(`user.firstName ILIKE :${paramName}`, {
+              [paramName]: pattern,
+            })
+            .orWhere(`user.lastName ILIKE :${paramName}`, {
+              [paramName]: pattern,
+            })
+            .orWhere(`user.email ILIKE :${paramName}`, {
+              [paramName]: pattern,
+            });
+        }),
+      );
     });
 
-    return paginate(data, total, pagination);
+    const [data, total] = await qb
+      .orderBy('user.createdAt', 'DESC')
+      .addOrderBy('user.id', 'ASC')
+      .skip(query.skip)
+      .take(query.take)
+      .getManyAndCount();
+
+    return paginate(data, total, query);
   }
 
-  async findPending(
-    pagination: PaginationDto,
-  ): Promise<PaginatedResult<SafeUser>> {
-    const { skip, take } = pagination;
+  findAll(query: SearchUsersDto): Promise<PaginatedResult<SafeUser>> {
+    return this.findPaginatedByStatus(
+      'user.status != :status',
+      UserStatus.PENDING,
+      query,
+    );
+  }
 
-    const [data, total] = await this.usersRepository.findAndCount({
-      where: { status: UserStatus.PENDING },
-      skip,
-      take,
-      order: { createdAt: 'DESC', id: 'ASC' },
-    });
-
-    return paginate(data, total, pagination);
+  findPending(query: SearchUsersDto): Promise<PaginatedResult<SafeUser>> {
+    return this.findPaginatedByStatus(
+      'user.status = :status',
+      UserStatus.PENDING,
+      query,
+    );
   }
 
   findById(id: string): Promise<SafeUser | null> {
