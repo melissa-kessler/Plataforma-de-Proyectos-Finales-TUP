@@ -73,7 +73,7 @@ async function StudentProfileContent({ params }: PageProps) {
                 description={profile.position ?? undefined}
                 aside={
                     profile.publicEmail ? (
-                        <div className="flex md:justify-end">
+                        <div className="flex flex-wrap items-center gap-3">
                             <Button
                                 href={`mailto:${profile.publicEmail}`}
                                 variant="white"
