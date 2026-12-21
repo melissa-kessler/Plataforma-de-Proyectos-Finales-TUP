@@ -6,6 +6,12 @@ import { ROUTES } from "@/constants";
 import { ApiError } from "@/lib/api/server-client";
 import { buildExpiredSessionLoginUrl, getSession } from "@/lib/auth/dal";
 import { getAdminProjects } from "@/lib/projects/admin-api";
+import {
+  buildAdminProjectsUrl,
+  parseOrder,
+  parseStatus,
+  parseVisibility,
+} from "@/lib/projects/admin-url";
 import type { PaginatedAdminProjects } from "@/lib/projects/admin-types";
 import { ServerErrorState } from "@/app/_components/server-error-state";
 import { ProjectsManagementClient } from "./_components/projects-management-client";
@@ -17,7 +23,13 @@ export const metadata: Metadata = {
 const PAGE_SIZE = 10;
 
 type PageProps = {
-  searchParams: Promise<{ page?: string; search?: string }>;
+  searchParams: Promise<{
+    page?: string;
+    search?: string;
+    status?: string;
+    visibility?: string;
+    order?: string;
+  }>;
 };
 
 function parsePositivePage(raw?: string): number {
@@ -49,7 +61,8 @@ function ProjectsSkeleton() {
         <div className="h-5 w-full max-w-md rounded bg-line-soft" />
       </div>
       <div className="space-y-4">
-        <div className="h-11 w-full max-w-[340px] rounded bg-line-soft" />
+        <div className="h-11 w-full max-w-[360px] rounded bg-line-soft" />
+        <div className="h-11 w-full max-w-xl rounded bg-line-soft" />
         <Card className="h-80 bg-brand-wash/40" />
       </div>
     </div>
@@ -57,54 +70,48 @@ function ProjectsSkeleton() {
 }
 
 async function ProjectsContent({ searchParams }: PageProps) {
-  const [{ page: rawPage, search: rawSearch }, session] = await Promise.all([
-    searchParams,
-    getSession(),
-  ]);
+  const [params, session] = await Promise.all([searchParams, getSession()]);
 
   if (session.status === "unavailable") {
     return <ServerErrorState compact title="No pudimos cargar los proyectos" />;
   }
-
   if (session.status === "unauthenticated") {
     redirect(buildExpiredSessionLoginUrl(ROUTES.adminProjects));
   }
-
   if (!session.user.roles.includes("admin")) {
     return <AdminAccessDenied />;
   }
 
-  const page = parsePositivePage(rawPage);
-  const search = rawSearch?.trim() ?? "";
+  const page = parsePositivePage(params.page);
+  const filters = {
+    search: params.search?.trim() ?? "",
+    status: parseStatus(params.status),
+    visibility: parseVisibility(params.visibility),
+    order: parseOrder(params.order),
+  };
 
   let result: PaginatedAdminProjects | null = null;
   let errorStatus: number | null = null;
 
   try {
-    result = await getAdminProjects({ page, limit: PAGE_SIZE, search });
+    result = await getAdminProjects({ ...filters, page, limit: PAGE_SIZE });
   } catch (err) {
     unstable_rethrow(err);
     errorStatus = err instanceof ApiError ? err.status : 503;
   }
-
+  
   if (errorStatus === 401) {
     redirect(buildExpiredSessionLoginUrl(ROUTES.adminProjects));
   }
-
   if (errorStatus === 403) {
     return <AdminAccessDenied />;
   }
-
   if (!result) {
     return <ServerErrorState compact title="No pudimos cargar los proyectos" />;
   }
 
   if (page > 1 && result.data.length === 0) {
-    redirect(
-      search
-        ? `${ROUTES.adminProjects}?search=${encodeURIComponent(search)}`
-        : ROUTES.adminProjects,
-    );
+    redirect(buildAdminProjectsUrl(filters));
   }
 
   return <ProjectsManagementClient result={result} />;

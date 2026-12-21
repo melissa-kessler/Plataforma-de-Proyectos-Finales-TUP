@@ -266,13 +266,32 @@ export class ProjectsService {
       .addSelect(['creator.id', 'creator.firstName', 'creator.lastName']);
 
     if (search) {
-      qb.where('project.title ILIKE :search', {
-        search: `%${escapeLike(search)}%`,
+      qb.andWhere(
+        `(project.title ILIKE :search
+          OR creator.firstName ILIKE :search
+          OR creator.lastName ILIKE :search
+          OR (creator.firstName || ' ' || creator.lastName) ILIKE :search)`,
+        { search: `%${escapeLike(search)}%` },
+      );
+    }
+    if (query.status) {
+      qb.andWhere('status.name = :status', { status: query.status });
+    }
+    if (query.visibility) {
+      qb.andWhere('project.isPublic = :isPublic', {
+        isPublic: query.visibility === 'public',
       });
+    }
+    if (query.order) {
+      qb.orderBy('project.year', query.order === 'asc' ? 'ASC' : 'DESC').addOrderBy(
+        'project.createdAt',
+        'DESC',
+      );
+    } else {
+      qb.orderBy('project.createdAt', 'DESC');
     }
 
     const [projects, total] = await qb
-      .orderBy('project.createdAt', 'DESC')
       .addOrderBy('project.id', 'DESC')
       .skip(skip)
       .take(take)
