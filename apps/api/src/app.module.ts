@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { createObserveModule } from '@nestjs/observe';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { AppController } from './app.controller';
@@ -16,6 +17,8 @@ import { CategoriesModule } from './categories/categories.module';
 import { TechnologiesModule } from './technologies/technologies.module';
 import { MultimediaModule } from './multimedia/multimedia.module';
 import { ReviewsModule } from './reviews/reviews.module';
+import { ProfilesModule } from './profiles/profiles.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -49,6 +52,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         synchronize: configService.get<string>('NODE_ENV') !== 'production',
       }),
     }),
+    EventEmitterModule.forRoot(),
     AuthenticationModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
@@ -75,6 +79,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     TechnologiesModule,
     MultimediaModule,
     ReviewsModule,
+    ProfilesModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,18 +1,22 @@
 "use client";
 
-import { type FormEvent, useState, useTransition } from "react";
+import { type SubmitEvent, useState, useTransition } from "react";
 import { Alert, Button, TextField } from "@/components";
 import { ROUTES } from "@/constants";
 import { forgotPasswordAction } from "@/actions/auth";
 
-export function ForgotPasswordClient() {
-    const [email, setEmail] = useState("");
+export function ForgotPasswordClient({
+    initialEmail = "",
+}: {
+    initialEmail?: string;
+}) {
+    const [email, setEmail] = useState(initialEmail);
     const [error, setError] = useState<string | undefined>();
     const [emailError, setEmailError] = useState<string | undefined>();
     const [submitted, setSubmitted] = useState(false);
     const [isPending, startTransition] = useTransition();
 
-    const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
         e.preventDefault();
         setError(undefined);
         setEmailError(undefined);

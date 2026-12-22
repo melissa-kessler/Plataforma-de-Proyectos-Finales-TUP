@@ -10,47 +10,43 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { Public } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
+import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ApproveUserDto } from './dto/approve-user.dto';
+import { UpdateUserRolesDto } from './dto/update-user-roles.dto';
+import { SearchUsersDto } from './dto/search-users.dto';
 import { UserPolicy } from './user.policy';
 import { UsersService } from './users.service';
 import { param } from '../common/param';
-import { PaginationDto } from '../common/dto/pagination.dto';
 
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  @Public()
-  @Get('students')
-  findPublicStudents(@Query() pagination: PaginationDto) {
-    return this.usersService.findPublicStudents(pagination);
-  }
-
-  @Public()
-  @Get('students/:id')
-  findPublicStudent(@Param('id', ParseUUIDPipe) id: string) {
-    return this.usersService.findPublicStudentById(id);
-  }
-
   @Get()
   @Can(UserPolicy, 'viewAll')
-  findAll(@Query() pagination: PaginationDto) {
-    return this.usersService.findAll(pagination);
+  findAll(@Query() query: SearchUsersDto) {
+    return this.usersService.findAll(query);
+  }
+
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  @Can(UserPolicy, 'create')
+  create(@Body() createUserDto: CreateUserDto) {
+    return this.usersService.createByAdmin(createUserDto);
   }
 
   @Get('pending')
   @Can(UserPolicy, 'viewPending')
-  findPending(@Query() pagination: PaginationDto) {
-    return this.usersService.findPending(pagination);
+  findPending(@Query() query: SearchUsersDto) {
+    return this.usersService.findPending(query);
   }
 
   @Get(':id')
   @Can(UserPolicy, 'view', param('id'))
   findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.usersService.findOneOrFail(id);
+    return this.usersService.findOneWithProfile(id);
   }
 
   @Patch(':id')
@@ -62,6 +58,15 @@ export class UsersController {
     return this.usersService.update(id, updateUserDto);
   }
 
+  @Patch(':id/roles')
+  @Can(UserPolicy, 'updateRoles', param('id'))
+  updateRoles(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() updateUserRolesDto: UpdateUserRolesDto,
+  ) {
+    return this.usersService.updateRoles(id, updateUserRolesDto);
+  }
+
   @Post(':id/approve')
   @HttpCode(HttpStatus.OK)
   @Can(UserPolicy, 'approve')
@@ -70,6 +75,13 @@ export class UsersController {
     @Body() approveUserDto?: ApproveUserDto,
   ) {
     return this.usersService.approve(id, approveUserDto);
+  }
+
+  @Post(':id/reject')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Can(UserPolicy, 'reject')
+  reject(@Param('id', ParseUUIDPipe) id: string) {
+    return this.usersService.reject(id);
   }
 
   @Post(':id/reactivate')

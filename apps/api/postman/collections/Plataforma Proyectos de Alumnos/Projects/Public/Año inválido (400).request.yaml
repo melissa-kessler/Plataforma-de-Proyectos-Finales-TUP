@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{baseUrl}}/projects/catalog?years=no-es-un-año"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Rechaza años que no son numéricos", function () {
+        pm.response.to.have.status(400);
+      });
+    language: text/javascript
+order: 6000

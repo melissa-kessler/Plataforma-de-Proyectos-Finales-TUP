@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/projects/catalog/categories"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Devuelve categorías con proyectos públicos aprobados", function () {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json()).to.be.an("array");
+      });
+    language: text/javascript
+order: 4000

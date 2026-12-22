@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{baseUrl}}/profiles?search=prueba"
+method: GET
+queryParams:
+  search: prueba
+order: 1000

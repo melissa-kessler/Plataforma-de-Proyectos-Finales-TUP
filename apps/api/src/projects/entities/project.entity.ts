@@ -14,7 +14,6 @@ import { Category } from '../../categories/entities/category.entity';
 import { PublicationStatus } from '../../publication-statuses/entities/publication-status.entity';
 import { Technology } from '../../technologies/entities/technology.entity';
 import { Multimedia } from '../../multimedia/entities/multimedia.entity';
-// import { LinkedProfile } from './linked-profile.entity';
 
 @Entity('projects')
 export class Project {
@@ -78,6 +77,11 @@ export class Project {
   @OneToMany(() => Multimedia, (multimedia) => multimedia.project)
   multimedia: Multimedia[];
 
-  // @OneToMany(() => LinkedProfile, (linkedProfile) => linkedProfile.project)
-  // linkedProfiles: LinkedProfile[];
+  @ManyToMany(() => User)
+  @JoinTable({
+    name: 'project_members',
+    joinColumn: { name: 'project_id', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'user_id', referencedColumnName: 'id' },
+  })
+  members: User[];
 }

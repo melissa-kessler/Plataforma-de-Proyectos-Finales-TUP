@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{baseUrl}}/technologies"
+method: POST
+body:
+  type: json
+  content: '{"name":"  Postman - Tecnología {{$guid}}  "}'
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Crea la tecnología", function () {
+        pm.response.to.have.status(201);
+      });
+      if (pm.response.code === 201) {
+        const technology = pm.response.json();
+        pm.collectionVariables.set("technologyId", String(technology.id));
+        pm.collectionVariables.set("technologyName", technology.name);
+      }
+    language: text/javascript
+order: 1000

@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{baseUrl}}/projects/admin?page=1&limit=10&status=pending&visibility=private&order=desc"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Lista proyectos para administración", function () {
+        pm.response.to.have.status(200);
+        const body = pm.response.json();
+        pm.expect(body).to.have.property("data").that.is.an("array");
+        pm.expect(body).to.have.property("meta");
+      });
+    language: text/javascript
+order: 1000

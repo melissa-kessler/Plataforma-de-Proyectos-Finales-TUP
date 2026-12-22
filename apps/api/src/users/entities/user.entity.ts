@@ -5,7 +5,9 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   Index,
+  OneToOne,
 } from 'typeorm';
+import { Profile } from '../../profiles/entities/profile.entity';
 
 export enum UserRole {
   ADMIN = 'admin',
@@ -54,6 +56,9 @@ export class User {
   })
   status: UserStatus;
 
+  @OneToOne(() => Profile, (profile) => profile.user)
+  profile?: Profile | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 
@@ -63,4 +68,6 @@ export class User {
 
 export type SafeUser = Omit<User, 'password'>;
 
-export type PublicStudent = Pick<User, 'id' | 'firstName' | 'lastName'>;
+export type SafeUserWithProfile = Omit<User, 'password' | 'profile'> & {
+  profile: Profile | null;
+};

@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/projects/admin"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Deniega el listado a un usuario no administrador", function () {
+        pm.response.to.have.status(403);
+      });
+    language: text/javascript
+order: 2500

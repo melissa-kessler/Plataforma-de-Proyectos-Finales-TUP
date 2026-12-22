@@ -1,6 +1,6 @@
-/** Datos mínimos de un proyecto para listados (RF-013: portada, título, resumen, categoría y tecnologías). */
+/** Datos mínimos de un proyecto para listados (portada, título, resumen, categoría y tecnologías). */
 export type ProjectSummary = {
-  id: string;
+  id: number;
   title: string;
   summary: string;
   techs: string[];

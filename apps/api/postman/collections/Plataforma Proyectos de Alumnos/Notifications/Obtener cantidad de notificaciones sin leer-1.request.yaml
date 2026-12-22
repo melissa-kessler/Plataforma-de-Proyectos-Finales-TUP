@@ -1,0 +1,9 @@
+$kind: http-request
+name: Obtener cantidad de notificaciones sin leer
+url: "{{baseUrl}}/notifications/unread-count"
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+order: 1000
