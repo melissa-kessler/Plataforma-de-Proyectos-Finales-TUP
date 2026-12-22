@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/users/{{studentId}}"
+method: PATCH
+body:
+  type: json
+  content: '{"firstName":"Usuario actualizado","lastName":"de Postman"}'
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Actualiza los datos editables de la cuenta", function () {
+        pm.response.to.have.status(200);
+        const user = pm.response.json();
+        pm.expect(user.firstName).to.eql("Usuario actualizado");
+        pm.expect(user.lastName).to.eql("de Postman");
+      });
+    language: text/javascript
+order: 2020

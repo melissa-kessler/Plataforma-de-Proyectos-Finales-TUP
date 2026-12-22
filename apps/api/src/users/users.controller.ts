@@ -10,37 +10,24 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { Public } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ApproveUserDto } from './dto/approve-user.dto';
 import { UpdateUserRolesDto } from './dto/update-user-roles.dto';
+import { SearchUsersDto } from './dto/search-users.dto';
 import { UserPolicy } from './user.policy';
 import { UsersService } from './users.service';
 import { param } from '../common/param';
-import { PaginationDto } from '../common/dto/pagination.dto';
 
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  @Public()
-  @Get('students')
-  findPublicStudents(@Query() pagination: PaginationDto) {
-    return this.usersService.findPublicStudents(pagination);
-  }
-
-  @Public()
-  @Get('students/:id')
-  findPublicStudent(@Param('id', ParseUUIDPipe) id: string) {
-    return this.usersService.findPublicStudentById(id);
-  }
-
   @Get()
   @Can(UserPolicy, 'viewAll')
-  findAll(@Query() pagination: PaginationDto) {
-    return this.usersService.findAll(pagination);
+  findAll(@Query() query: SearchUsersDto) {
+    return this.usersService.findAll(query);
   }
 
   @Post()
@@ -52,8 +39,8 @@ export class UsersController {
 
   @Get('pending')
   @Can(UserPolicy, 'viewPending')
-  findPending(@Query() pagination: PaginationDto) {
-    return this.usersService.findPending(pagination);
+  findPending(@Query() query: SearchUsersDto) {
+    return this.usersService.findPending(query);
   }
 
   @Get(':id')

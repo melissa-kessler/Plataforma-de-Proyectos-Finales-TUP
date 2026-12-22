@@ -5,8 +5,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 
 export type DataTableColumn<T> = {
   key: string;
-  header: string;
-  /** Ancho de la columna en CSS grid: "2fr", "120px", "minmax(0,1fr)". Por defecto "1fr". */
+  header: ReactNode;
   width?: string;
   align?: "left" | "right";
   cell: (row: T, index: number) => ReactNode;
@@ -16,11 +15,8 @@ export type DataTableProps<T> = {
   columns: Array<DataTableColumn<T>>;
   rows: T[];
   getRowKey: (row: T, index: number) => string;
-  /** Nombre accesible de la tabla. */
   label: string;
-  /** Ancho mínimo antes de hacer scroll horizontal. */
   minWidth?: number;
-  /** Mensaje cuando no hay filas. */
   emptyMessage?: ReactNode;
   className?: string;
 };

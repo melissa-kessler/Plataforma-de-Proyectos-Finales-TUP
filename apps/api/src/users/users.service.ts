@@ -7,11 +7,11 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ArrayContains, Not, Repository } from 'typeorm';
+import { Brackets, Repository } from 'typeorm';
 import { PasswordHasher, TokenService } from '@nestjs/authentication';
 import { Mailer } from '@nestjs/mail';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
-  type PublicStudent,
   type SafeUser,
   type SafeUserWithProfile,
   User,
@@ -22,12 +22,19 @@ import type { SignUpDto } from '../auth/dto/sign-up.dto';
 import type { CreateUserDto } from './dto/create-user.dto';
 import type { UpdateUserDto } from './dto/update-user.dto';
 import type { UpdateUserRolesDto } from './dto/update-user-roles.dto';
-import type { PaginationDto } from '../common/dto/pagination.dto';
+import type { SearchUsersDto } from './dto/search-users.dto';
 import type { ApproveUserDto } from './dto/approve-user.dto';
 import { paginate, type PaginatedResult } from '../common/pagination';
 import { ProfilesService } from '../profiles/profiles.service';
 import { AccountApprovedMail } from './mails/account-approved.mail';
 import { AccountCreatedMail } from './mails/account-created.mail';
+import {
+  DOMAIN_EVENTS,
+  UserApprovedEvent,
+  UserPendingEvent,
+} from '../common/events/domain-events';
+
+const escapeLike = (value: string): string => value.replace(/[\\%_]/g, '\\$&');
 
 @Injectable()
 export class UsersService {
@@ -41,6 +48,7 @@ export class UsersService {
     private readonly profilesService: ProfilesService,
     private readonly mailer: Mailer,
     private readonly configService: ConfigService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   private getFrontendUrl(): string {
@@ -91,7 +99,7 @@ export class UsersService {
   }
 
   async create(signUpDto: SignUpDto): Promise<SafeUser> {
-    return this.createAccount({
+    const safeUser = await this.createAccount({
       firstName: signUpDto.firstName,
       lastName: signUpDto.lastName,
       email: signUpDto.email,
@@ -100,6 +108,18 @@ export class UsersService {
       status: UserStatus.PENDING,
       createProfile: false,
     });
+
+    this.eventEmitter.emit(
+      DOMAIN_EVENTS.USER_PENDING,
+      new UserPendingEvent(
+        safeUser.id,
+        safeUser.firstName,
+        safeUser.lastName,
+        safeUser.email,
+      ),
+    );
+
+    return safeUser;
   }
 
   async createByAdmin(createUserDto: CreateUserDto): Promise<SafeUser> {
@@ -135,76 +155,60 @@ export class UsersService {
     return safeUser;
   }
 
-  async findAll(pagination: PaginationDto): Promise<PaginatedResult<SafeUser>> {
-    const { skip, take } = pagination;
-
-    const [data, total] = await this.usersRepository.findAndCount({
-      where: { status: Not(UserStatus.PENDING) },
-      skip,
-      take,
-      order: { createdAt: 'DESC', id: 'ASC' },
-    });
-
-    return paginate(data, total, pagination);
-  }
-
-  async findPending(
-    pagination: PaginationDto,
+  private async findPaginatedByStatus(
+    whereSql: string,
+    status: UserStatus,
+    query: SearchUsersDto,
   ): Promise<PaginatedResult<SafeUser>> {
-    const { skip, take } = pagination;
+    const qb = this.usersRepository
+      .createQueryBuilder('user')
+      .where(whereSql, { status });
 
-    const [data, total] = await this.usersRepository.findAndCount({
-      where: { status: UserStatus.PENDING },
-      skip,
-      take,
-      order: { createdAt: 'DESC', id: 'ASC' },
+    const words = (query.search ?? '').split(/\s+/).filter(Boolean).slice(0, 5);
+    words.forEach((word, i) => {
+      const paramName = `w${i}`;
+      const pattern = `%${escapeLike(word)}%`;
+
+      qb.andWhere(
+        new Brackets((subQb) => {
+          subQb
+            .where(`user.firstName ILIKE :${paramName}`, {
+              [paramName]: pattern,
+            })
+            .orWhere(`user.lastName ILIKE :${paramName}`, {
+              [paramName]: pattern,
+            })
+            .orWhere(`user.email ILIKE :${paramName}`, {
+              [paramName]: pattern,
+            });
+        }),
+      );
     });
 
-    return paginate(data, total, pagination);
+    const [data, total] = await qb
+      .orderBy('user.createdAt', 'DESC')
+      .addOrderBy('user.id', 'ASC')
+      .skip(query.skip)
+      .take(query.take)
+      .getManyAndCount();
+
+    return paginate(data, total, query);
   }
 
-  async findPublicStudents(
-    pagination: PaginationDto,
-  ): Promise<PaginatedResult<PublicStudent>> {
-    const { skip, take } = pagination;
-
-    const [data, total] = await this.usersRepository.findAndCount({
-      where: {
-        roles: ArrayContains([UserRole.STUDENT]),
-        status: UserStatus.ACTIVE,
-      },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-      },
-      skip,
-      take,
-      order: { createdAt: 'DESC', id: 'ASC' },
-    });
-
-    return paginate(data, total, pagination);
+  findAll(query: SearchUsersDto): Promise<PaginatedResult<SafeUser>> {
+    return this.findPaginatedByStatus(
+      'user.status != :status',
+      UserStatus.PENDING,
+      query,
+    );
   }
 
-  async findPublicStudentById(id: string): Promise<PublicStudent> {
-    const student = await this.usersRepository.findOne({
-      where: {
-        id,
-        roles: ArrayContains([UserRole.STUDENT]),
-        status: UserStatus.ACTIVE,
-      },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-      },
-    });
-
-    if (!student) {
-      throw new NotFoundException(`Estudiante con id ${id} no encontrado`);
-    }
-
-    return student;
+  findPending(query: SearchUsersDto): Promise<PaginatedResult<SafeUser>> {
+    return this.findPaginatedByStatus(
+      'user.status = :status',
+      UserStatus.PENDING,
+      query,
+    );
   }
 
   findById(id: string): Promise<SafeUser | null> {
@@ -243,6 +247,19 @@ export class UsersService {
       .addSelect('user.password')
       .where('user.email = :email', { email: email.trim().toLowerCase() })
       .getOne();
+  }
+
+  async findActiveAdminIds(): Promise<string[]> {
+    const admins = await this.usersRepository
+      .createQueryBuilder('user')
+      .select('user.id', 'id')
+      .where('CAST(:role AS user_role_enum) = ANY(user.roles)', {
+        role: UserRole.ADMIN,
+      })
+      .andWhere('user.status = :status', { status: UserStatus.ACTIVE })
+      .getRawMany<{ id: string }>();
+
+    return admins.map((a) => a.id);
   }
 
   async update(id: string, updateUserDto: UpdateUserDto): Promise<SafeUser> {
@@ -301,6 +318,11 @@ export class UsersService {
     const isPublic = saved.roles.includes(UserRole.STUDENT);
 
     await this.profilesService.createDefault(saved.id, isPublic);
+
+    this.eventEmitter.emit(
+      DOMAIN_EVENTS.USER_APPROVED,
+      new UserApprovedEvent(saved.id, saved.firstName),
+    );
 
     const loginUrl = `${this.getFrontendUrl()}/login`;
 

@@ -14,6 +14,7 @@ import { getPublicCatalog } from "@/lib/api/projects";
 import { ApiError } from "@/lib/api/server-client";
 import { buildExpiredSessionLoginUrl } from "@/lib/auth/dal";
 import { cn } from "@/lib/cn";
+import { getAdminProjects } from "@/lib/projects/admin-api";
 import { getPendingUsers, getUsers } from "@/lib/users/api";
 import { ServerErrorState } from "@/app/_components/server-error-state";
 
@@ -37,23 +38,32 @@ export async function AdminDashboardView() {
     registeredUsers: number;
     pendingRequests: number;
     publishedProjects: number | string;
+    projectsInReview: number | string;
   } | null = null;
   let errorStatus: number | null = null;
 
   try {
-    const [usersResult, pendingResult, catalogResult] = await Promise.all([
-      getUsers({ page: 1, limit: 1 }),
-      getPendingUsers({ page: 1, limit: 1 }),
-      getPublicCatalog({ page: 1, limit: 1 }).catch((err) => {
-        unstable_rethrow(err);
-        return null;
-      }),
-    ]);
+    const [usersResult, pendingResult, catalogResult, reviewResult] =
+      await Promise.all([
+        getUsers({ page: 1, limit: 1 }),
+        getPendingUsers({ page: 1, limit: 1 }),
+        getPublicCatalog({ page: 1, limit: 1 }).catch((err) => {
+          unstable_rethrow(err);
+          return null;
+        }),
+        getAdminProjects({ page: 1, limit: 1, status: "pending" }).catch(
+          (err) => {
+            unstable_rethrow(err);
+            return null;
+          },
+        ),
+      ]);
 
     metrics = {
       registeredUsers: usersResult.meta.total,
       pendingRequests: pendingResult.meta.total,
       publishedProjects: catalogResult ? catalogResult.meta.total : "—",
+      projectsInReview: reviewResult ? reviewResult.meta.total : "—",
     };
   } catch (err) {
     unstable_rethrow(err);
@@ -63,11 +73,9 @@ export async function AdminDashboardView() {
   if (errorStatus === 401) {
     redirect(buildExpiredSessionLoginUrl(ROUTES.dashboard));
   }
-
   if (errorStatus === 403) {
     return <AdminAccessDenied />;
   }
-
   if (!metrics) {
     return <ServerErrorState compact title="No pudimos cargar el resumen" />;
   }
@@ -96,20 +104,10 @@ export async function AdminDashboardView() {
           value={metrics.publishedProjects}
           label="Proyectos publicados"
         />
-        <Card
-          aria-disabled="true"
-          className="select-none bg-brand-wash/40 px-6 py-[22px] opacity-60"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div className="text-4xl font-bold tracking-[-1px] text-ink-muted">
-              —
-            </div>
-            <Pill tone="neutral">Próximamente</Pill>
-          </div>
-          <div className="mt-0.5 text-[15px] text-ink-muted">
-            Proyectos en revisión
-          </div>
-        </Card>
+        <StatCard
+          value={metrics.projectsInReview}
+          label="Proyectos en revisión"
+        />
       </StatGrid>
 
       <section aria-labelledby="shortcuts-heading" className="space-y-4">
@@ -137,24 +135,22 @@ export async function AdminDashboardView() {
             </span>
           </AppLink>
 
-          <Card
-            aria-disabled="true"
-            padding="md"
-            className="flex select-none flex-col gap-2 bg-brand-wash/40 opacity-60"
+          <AppLink
+            href={ROUTES.adminProjects}
+            className={cn(
+              cardStyles({ padding: "md", lift: true }),
+              "flex flex-col gap-2",
+            )}
           >
-            <div className="flex items-start justify-between gap-2">
-              <h3 className="text-xl font-bold text-ink-muted">
-                Moderar proyectos
-              </h3>
-              <Pill tone="neutral">Próximamente</Pill>
-            </div>
+            <h3 className="text-xl font-bold text-ink">Moderar proyectos</h3>
             <p className="text-[15px] leading-relaxed text-ink-muted">
-              Ocultá publicaciones o dalas de baja con confirmación.
+              Consultá todos los proyectos de la plataforma, buscalos por nombre
+              o autor y filtralos por estado y visibilidad.
             </p>
-            <span className="mt-auto pt-2 text-[15px] font-semibold text-ink-faint">
-              Disponible próximamente
+            <span className="mt-auto pt-2 text-[15px] font-semibold text-brand">
+              Ir a proyectos ›
             </span>
-          </Card>
+          </AppLink>
 
           <Card
             aria-disabled="true"

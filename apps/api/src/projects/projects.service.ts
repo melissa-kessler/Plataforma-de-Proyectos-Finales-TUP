@@ -9,6 +9,7 @@ import { paginate, type PaginatedResult } from '../common/pagination';
 import type { PaginationDto } from '../common/dto/pagination.dto';
 import type { SearchProjectDto } from './dto/search-project.dto';
 import type { PublicProjectCard } from './types/public-project-card.type';
+import { FindAdminProjectsQueryDto } from './dto/find-admin-projects-query.dto';
 
 const PUBLIC_APPROVED: FindOptionsWhere<Project> = {
   isPublic: true,
@@ -26,6 +27,15 @@ const DETAIL_RELATIONS = {
   reviewer: true,
   members: { profile: true },
 };
+
+export interface AdminProjectRow {
+  id: number;
+  title: string;
+  year: number;
+  isPublic: boolean;
+  status: string;
+  creator: { id: string; firstName: string; lastName: string };
+}
 
 const escapeLike = (value: string): string => value.replace(/[\\%_]/g, '\\$&');
 
@@ -241,6 +251,68 @@ export class ProjectsService {
         .sort((a, b) => a.name.localeCompare(b.name)),
       coverUrl: cover?.url ?? null,
     };
+  }
+
+  async findAllForAdmin(
+    query: FindAdminProjectsQueryDto,
+  ): Promise<PaginatedResult<AdminProjectRow>> {
+    const { skip, take } = query;
+    const search = query.search?.trim();
+
+    const qb = this.projectsRepository
+      .createQueryBuilder('project')
+      .innerJoinAndSelect('project.publicationStatus', 'status')
+      .innerJoin('project.creator', 'creator')
+      .addSelect(['creator.id', 'creator.firstName', 'creator.lastName']);
+
+    if (search) {
+      qb.andWhere(
+        `(project.title ILIKE :search
+          OR creator.firstName ILIKE :search
+          OR creator.lastName ILIKE :search
+          OR (creator.firstName || ' ' || creator.lastName) ILIKE :search)`,
+        { search: `%${escapeLike(search)}%` },
+      );
+    }
+    if (query.status) {
+      qb.andWhere('status.name = :status', { status: query.status });
+    }
+    if (query.visibility) {
+      qb.andWhere('project.isPublic = :isPublic', {
+        isPublic: query.visibility === 'public',
+      });
+    }
+    if (query.order) {
+      qb.orderBy('project.year', query.order === 'asc' ? 'ASC' : 'DESC').addOrderBy(
+        'project.createdAt',
+        'DESC',
+      );
+    } else {
+      qb.orderBy('project.createdAt', 'DESC');
+    }
+
+    const [projects, total] = await qb
+      .addOrderBy('project.id', 'DESC')
+      .skip(skip)
+      .take(take)
+      .getManyAndCount();
+
+    return paginate(
+      projects.map((project) => ({
+        id: project.id,
+        title: project.title,
+        year: project.year,
+        isPublic: project.isPublic,
+        status: project.publicationStatus.name,
+        creator: {
+          id: project.creator.id,
+          firstName: project.creator.firstName,
+          lastName: project.creator.lastName,
+        },
+      })),
+      total,
+      query,
+    );
   }
 
   // create(createProjectDto: CreateProjectDto) {

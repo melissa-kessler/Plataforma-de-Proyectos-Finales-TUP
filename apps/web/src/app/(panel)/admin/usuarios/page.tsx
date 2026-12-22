@@ -9,6 +9,7 @@ import {
   getAdminUsersPageData,
   type AdminUsersPageData,
 } from "@/lib/users/api";
+import { normalizeUserSearch } from "@/lib/users/schemas";
 import { ServerErrorState } from "@/app/_components/server-error-state";
 import { UsersManagementClient } from "./_components/users-management-client";
 
@@ -17,12 +18,18 @@ export const metadata: Metadata = {
 };
 
 type PageProps = {
-  searchParams: Promise<{ page?: string; pendingPage?: string }>;
+  searchParams: Promise<{
+    page?: string | string[];
+    pendingPage?: string | string[];
+    search?: string | string[];
+    pendingSearch?: string | string[];
+  }>;
 };
 
-function parsePositivePage(raw?: string): number {
-  if (!raw) return 1;
-  const parsed = Number.parseInt(raw, 10);
+function parsePositivePage(raw?: string | string[]): number {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (!value) return 1;
+  const parsed = Number.parseInt(value, 10);
   return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
 }
 
@@ -61,8 +68,7 @@ function UsersManagementSkeleton() {
 }
 
 async function UsersManagementContent({ searchParams }: PageProps) {
-  const [{ page: rawPage, pendingPage: rawPendingPage }, session] =
-    await Promise.all([searchParams, getSession()]);
+  const [params, session] = await Promise.all([searchParams, getSession()]);
 
   if (session.status === "unavailable") {
     return (
@@ -83,14 +89,21 @@ async function UsersManagementContent({ searchParams }: PageProps) {
     return <AdminAccessDenied />;
   }
 
-  const page = parsePositivePage(rawPage);
-  const pendingPage = parsePositivePage(rawPendingPage);
+  const page = parsePositivePage(params.page);
+  const pendingPage = parsePositivePage(params.pendingPage);
+  const activeSearch = normalizeUserSearch(params.search);
+  const activePendingSearch = normalizeUserSearch(params.pendingSearch);
 
   let data: AdminUsersPageData | null = null;
   let errorStatus: number | null = null;
 
   try {
-    data = await getAdminUsersPageData({ page, pendingPage });
+    data = await getAdminUsersPageData({
+      page,
+      pendingPage,
+      search: activeSearch,
+      pendingSearch: activePendingSearch,
+    });
   } catch (err) {
     unstable_rethrow(err);
     errorStatus = err instanceof ApiError ? err.status : 503;
@@ -112,6 +125,9 @@ async function UsersManagementContent({ searchParams }: PageProps) {
     <UsersManagementClient
       pendingResult={data.pendingResult}
       usersResult={data.usersResult}
+      totalPendingCount={data.totalPendingCount}
+      activeSearch={activeSearch}
+      activePendingSearch={activePendingSearch}
       currentUserId={currentUser.id}
       nowMs={data.fetchedAt}
     />

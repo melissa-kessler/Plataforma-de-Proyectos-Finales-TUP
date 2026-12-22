@@ -20,3 +20,9 @@ export type CreateUserPayload = {
   email: string;
   roles: UserRole[];
 };
+
+export type UsersQueryParams = {
+  page?: number;
+  limit?: number;
+  search?: string;
+};

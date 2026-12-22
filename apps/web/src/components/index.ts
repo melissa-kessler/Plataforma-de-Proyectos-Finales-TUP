@@ -50,7 +50,12 @@ export { Container } from "./layout/Container";
 export { TopBar } from "./layout/TopBar";
 export { BrandLogo, NavLink, Navbar, type NavItem } from "./layout/Navbar";
 export { UserMenu } from "./layout/UserMenu";
-export { NotificationBell, type NotificationItem } from "./layout/NotificationBell";
+export {
+  NotificationBell,
+  type NotificationBellProps,
+  type NotificationItem,
+  type NotificationTone,
+} from "./layout/NotificationBell";
 export { Footer, type FooterColumn } from "./layout/Footer";
 export { PublicHeader } from "./layout/PublicHeader";
 export { PublicFooter } from "./layout/PublicFooter";

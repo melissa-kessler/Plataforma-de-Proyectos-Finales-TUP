@@ -13,6 +13,7 @@ import {
   Alert,
   Avatar,
   Button,
+  Card,
   ConfirmBar,
   DataTable,
   FilterChips,
@@ -25,6 +26,7 @@ import {
   type PillTone,
 } from "@/components";
 import { ROLE_LABELS, USER_STATUS } from "@/constants";
+import { MAX_USER_SEARCH_LENGTH } from "@/lib/users/schemas";
 import type {
   PaginatedResult,
   SafeUser,
@@ -101,18 +103,26 @@ function formatRelativeDate(isoDate: string, nowMs: number): string {
 export function UsersManagementClient({
   pendingResult,
   usersResult,
+  totalPendingCount,
+  activeSearch,
+  activePendingSearch,
   currentUserId,
   nowMs,
 }: {
   pendingResult: PaginatedResult<SafeUser>;
   usersResult: PaginatedResult<SafeUser>;
+  totalPendingCount: number;
+  activeSearch: string;
+  activePendingSearch: string;
   currentUserId: string;
   nowMs: number;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [isPending, startTransition] = useTransition();
+  const [isMutating, startMutationTransition] = useTransition();
+  const [isPendingSectionNavigating, startPendingNavigation] = useTransition();
+  const [isAccountsSectionNavigating, startAccountsNavigation] = useTransition();
 
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
@@ -131,17 +141,83 @@ export function UsersManagementClient({
   const [isCreatingUser, setIsCreatingUser] = useState(false);
 
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
-  const [searchQuery, setSearchQuery] = useState("");
+  const [prevActiveSearch, setPrevActiveSearch] = useState(activeSearch);
+  const [searchText, setSearchText] = useState(activeSearch);
+  const [prevActivePendingSearch, setPrevActivePendingSearch] =
+    useState(activePendingSearch);
+  const [pendingSearchText, setPendingSearchText] =
+    useState(activePendingSearch);
 
-  const navigateWithParam = (key: "page" | "pendingPage", nextPage: number) => {
+  if (activeSearch !== prevActiveSearch) {
+    setPrevActiveSearch(activeSearch);
+    setSearchText(activeSearch);
+  }
+
+  if (activePendingSearch !== prevActivePendingSearch) {
+    setPrevActivePendingSearch(activePendingSearch);
+    setPendingSearchText(activePendingSearch);
+  }
+
+  const navigatePending = (next: { search: string; page: number }) => {
     const params = new URLSearchParams(searchParams.toString());
-    if (nextPage <= 1) {
-      params.delete(key);
+    const trimmed = next.search.trim().slice(0, MAX_USER_SEARCH_LENGTH).trim();
+
+    if (trimmed) {
+      params.set("pendingSearch", trimmed);
     } else {
-      params.set(key, String(nextPage));
+      params.delete("pendingSearch");
     }
+
+    if (next.page <= 1) {
+      params.delete("pendingPage");
+    } else {
+      params.set("pendingPage", String(next.page));
+    }
+
     const qs = params.toString();
-    router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    startPendingNavigation(() => {
+      router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    });
+  };
+
+  const navigateAccounts = (next: { search: string; page: number }) => {
+    const params = new URLSearchParams(searchParams.toString());
+    const trimmed = next.search.trim().slice(0, MAX_USER_SEARCH_LENGTH).trim();
+
+    if (trimmed) {
+      params.set("search", trimmed);
+    } else {
+      params.delete("search");
+    }
+
+    if (next.page <= 1) {
+      params.delete("page");
+    } else {
+      params.set("page", String(next.page));
+    }
+
+    const qs = params.toString();
+    startAccountsNavigation(() => {
+      router.push(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    });
+  };
+
+  const handleClearPendingSearch = () => {
+    setPendingSearchText("");
+    navigatePending({ search: "", page: 1 });
+  };
+
+  const handleClearAccountsSearch = () => {
+    setSearchText("");
+    navigateAccounts({ search: "", page: 1 });
+  };
+
+  const handleClearAccountsFilters = () => {
+    setRoleFilter("all");
+    if (searchText || activeSearch) {
+      setSearchText("");
+      navigateAccounts({ search: "", page: 1 });
+    }
   };
 
   const runUserMutation = (
@@ -152,7 +228,7 @@ export function UsersManagementClient({
   ) => {
     setFeedback(null);
     setBusyUserId(userId);
-    startTransition(async () => {
+    startMutationTransition(async () => {
       try {
         const result = await action();
         if (result.error) {
@@ -238,22 +314,13 @@ export function UsersManagementClient({
   }, [accounts]);
 
   const filteredAccounts = useMemo(() => {
-    const term = searchQuery.trim().toLowerCase();
-    return accounts.filter((user) => {
-      const matchesRole =
-        roleFilter === "all" || user.roles.includes(roleFilter);
-      if (!matchesRole) return false;
+    if (roleFilter === "all") return accounts;
+    return accounts.filter((user) => user.roles.includes(roleFilter));
+  }, [accounts, roleFilter]);
 
-      if (!term) return true;
-      const fullName = getFullName(user).toLowerCase();
-      return (
-        fullName.includes(term) || user.email.toLowerCase().includes(term)
-      );
-    });
-  }, [accounts, roleFilter, searchQuery]);
-
-  const isClientFilterActive =
-    roleFilter !== "all" || searchQuery.trim().length > 0;
+  const hasPendingSearch = Boolean(activePendingSearch);
+  const hasAccountsSearch = Boolean(activeSearch);
+  const isRoleFilterActive = roleFilter !== "all";
 
   const pendingColumns: Array<DataTableColumn<SafeUser>> = [
     {
@@ -305,7 +372,7 @@ export function UsersManagementClient({
           <Select
             aria-label={`Rol asignado para ${getFullName(user)}`}
             value={currentRole}
-            disabled={isPending && busyUserId === user.id}
+            disabled={isMutating && busyUserId === user.id}
             onChange={(e) => {
               const nextRole = e.target.value as UserRole;
               setSelectedRoles((prev) => ({ ...prev, [user.id]: nextRole }));
@@ -324,7 +391,7 @@ export function UsersManagementClient({
       header: "ACCIÓN",
       width: "136px",
       cell: (user) => {
-        const rowBusy = isPending && busyUserId === user.id;
+        const rowBusy = isMutating && busyUserId === user.id;
         return (
           <div className="flex w-full flex-col gap-1.5">
             <Button
@@ -419,7 +486,7 @@ export function UsersManagementClient({
       header: "ACCIONES",
       width: "160px",
       cell: (user) => {
-        const rowBusy = isPending && busyUserId === user.id;
+        const rowBusy = isMutating && busyUserId === user.id;
         const isSelf = user.id === currentUserId;
         const isEditingThisRow = editingRole?.userId === user.id;
 
@@ -559,19 +626,62 @@ export function UsersManagementClient({
 
       {/* Solicitudes pendientes */}
       <section aria-labelledby="pending-requests-heading" className="space-y-4">
-        <h2
-          id="pending-requests-heading"
-          className="text-2xl font-bold tracking-[-0.3px] text-ink"
-        >
-          Solicitudes de registro{" "}
-          <span className="text-brand">· {pendingResult.meta.total}</span>
-        </h2>
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <h2
+            id="pending-requests-heading"
+            className="text-2xl font-bold tracking-[-0.3px] text-ink"
+          >
+            Solicitudes de registro{" "}
+            <span className="text-brand">· {totalPendingCount}</span>
+          </h2>
+
+          {(totalPendingCount > 0 || hasPendingSearch) && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                navigatePending({ search: pendingSearchText, page: 1 });
+              }}
+              className="flex w-full min-w-0 items-center gap-2 lg:max-w-[440px] lg:flex-1"
+            >
+              <div className="min-w-0 flex-1">
+                <SearchInput
+                  aria-label="Buscar solicitudes por nombre, apellido o correo"
+                  placeholder="Buscar por nombre, apellido o correo"
+                  maxLength={MAX_USER_SEARCH_LENGTH}
+                  value={pendingSearchText}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setPendingSearchText(val);
+                    if (val === "" && activePendingSearch !== "") {
+                      navigatePending({ search: "", page: 1 });
+                    }
+                  }}
+                  className="min-h-11 py-2 text-[15px]"
+                />
+              </div>
+              <Button type="submit" size="sm" className="shrink-0">
+                Buscar
+              </Button>
+              {hasPendingSearch && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0"
+                  onClick={handleClearPendingSearch}
+                >
+                  Limpiar
+                </Button>
+              )}
+            </form>
+          )}
+        </div>
 
         {rejectTarget && (
           <ConfirmBar
             title={`¿Rechazar la solicitud de ${getFullName(rejectTarget)}?`}
             confirmLabel={
-              isPending && busyUserId === rejectTarget.id
+              isMutating && busyUserId === rejectTarget.id
                 ? "Rechazando…"
                 : "Confirmar rechazo"
             }
@@ -583,20 +693,67 @@ export function UsersManagementClient({
           </ConfirmBar>
         )}
 
-        <DataTable
-          label="Solicitudes de registro pendientes"
-          columns={pendingColumns}
-          rows={pendingResult.data}
-          getRowKey={(user) => user.id}
-          minWidth={680}
-          emptyMessage="No hay solicitudes de registro pendientes."
-        />
+        <div
+          className={`space-y-4 transition-opacity ${
+            isPendingSectionNavigating
+              ? "pointer-events-none opacity-60"
+              : "opacity-100"
+          }`}
+        >
+          {hasPendingSearch && pendingResult.data.length > 0 && (
+            <p className="text-sm text-ink-muted">
+              Mostrando {pendingResult.data.length} de{" "}
+              {pendingResult.meta.total}{" "}
+              {pendingResult.meta.total === 1
+                ? "coincidencia"
+                : "coincidencias"}{" "}
+              para «{activePendingSearch}»
+            </p>
+          )}
 
-        <Pagination
-          page={pendingResult.meta.page}
-          pageCount={pendingResult.meta.totalPages}
-          onPageChange={(nextPage) => navigateWithParam("pendingPage", nextPage)}
-        />
+          {pendingResult.data.length === 0 && hasPendingSearch ? (
+            <Card padding="lg" className="space-y-3 text-center">
+              <p className="text-base font-semibold text-ink">
+                No encontramos solicitudes para «{activePendingSearch}»
+              </p>
+              <p className="text-sm text-ink-muted">
+                Probá buscando con otro nombre, apellido o correo electrónico.
+              </p>
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleClearPendingSearch}
+                >
+                  Limpiar búsqueda
+                </Button>
+              </div>
+            </Card>
+          ) : (
+            <>
+              <DataTable
+                label="Solicitudes de registro pendientes"
+                columns={pendingColumns}
+                rows={pendingResult.data}
+                getRowKey={(user) => user.id}
+                minWidth={680}
+                emptyMessage="No hay solicitudes de registro pendientes."
+              />
+
+              <Pagination
+                page={pendingResult.meta.page}
+                pageCount={pendingResult.meta.totalPages}
+                onPageChange={(nextPage) =>
+                  navigatePending({
+                    search: activePendingSearch,
+                    page: nextPage,
+                  })
+                }
+              />
+            </>
+          )}
+        </div>
       </section>
 
       {/* Cuentas registradas */}
@@ -617,54 +774,121 @@ export function UsersManagementClient({
             className="shrink-0"
           />
 
-          <div className="w-full min-w-0 lg:max-w-[340px] lg:flex-1">
-            <SearchInput
-              aria-label="Buscar cuentas por nombre o correo"
-              placeholder="Buscar por nombre o correo"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="min-h-11 py-2 text-[15px]"
-            />
-          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              navigateAccounts({ search: searchText, page: 1 });
+            }}
+            className="flex w-full min-w-0 items-center gap-2 lg:max-w-[440px] lg:flex-1"
+          >
+            <div className="min-w-0 flex-1">
+              <SearchInput
+                aria-label="Buscar cuentas por nombre, apellido o correo"
+                placeholder="Buscar por nombre, apellido o correo"
+                maxLength={MAX_USER_SEARCH_LENGTH}
+                value={searchText}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSearchText(val);
+                  if (val === "" && activeSearch !== "") {
+                    navigateAccounts({ search: "", page: 1 });
+                  }
+                }}
+                className="min-h-11 py-2 text-[15px]"
+              />
+            </div>
+            <Button type="submit" size="sm" className="shrink-0">
+              Buscar
+            </Button>
+            {hasAccountsSearch && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="shrink-0"
+                onClick={handleClearAccountsSearch}
+              >
+                Limpiar
+              </Button>
+            )}
+          </form>
         </div>
 
-        {isClientFilterActive && usersResult.meta.totalPages > 1 && (
-          <Alert tone="note" size="sm">
-            El filtro por rol y el buscador se aplican sobre las{" "}
-            {accounts.length} cuentas cargadas en esta página (total:{" "}
-            {usersResult.meta.total}).
-          </Alert>
-        )}
+        <div
+          className={`space-y-4 transition-opacity ${
+            isAccountsSectionNavigating
+              ? "pointer-events-none opacity-60"
+              : "opacity-100"
+          }`}
+        >
+          {isRoleFilterActive && usersResult.meta.totalPages > 1 && (
+            <Alert tone="note" size="sm">
+              El filtro por rol se aplica sobre las {accounts.length} cuentas
+              cargadas en esta página (total: {usersResult.meta.total}).
+            </Alert>
+          )}
 
-        <DataTable
-          label="Cuentas de usuarios"
-          columns={accountColumns}
-          rows={filteredAccounts}
-          getRowKey={(user) => user.id}
-          minWidth={680}
-          emptyMessage={
-            isClientFilterActive
-              ? "No encontramos cuentas que coincidan con los filtros en esta página."
-              : "No hay cuentas registradas."
-          }
-        />
+          {filteredAccounts.length === 0 &&
+          (hasAccountsSearch || isRoleFilterActive) ? (
+            <Card padding="lg" className="space-y-3 text-center">
+              <p className="text-base font-semibold text-ink">
+                {hasAccountsSearch && !isRoleFilterActive
+                  ? `No encontramos cuentas para «${activeSearch}»`
+                  : "No encontramos cuentas que coincidan con los filtros"}
+              </p>
+              <p className="text-sm text-ink-muted">
+                {hasAccountsSearch
+                  ? "Probá buscando con otro nombre, apellido o correo electrónico."
+                  : "Probá cambiando el filtro de rol seleccionado."}
+              </p>
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={
+                    isRoleFilterActive
+                      ? handleClearAccountsFilters
+                      : handleClearAccountsSearch
+                  }
+                >
+                  {isRoleFilterActive ? "Limpiar filtros" : "Limpiar búsqueda"}
+                </Button>
+              </div>
+            </Card>
+          ) : (
+            <>
+              <DataTable
+                label="Cuentas de usuarios"
+                columns={accountColumns}
+                rows={filteredAccounts}
+                getRowKey={(user) => user.id}
+                minWidth={680}
+                emptyMessage="No hay cuentas registradas."
+              />
 
-        <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-muted">
-          <span>
-            Mostrando {filteredAccounts.length} de {usersResult.meta.total}{" "}
-            cuentas
-          </span>
-          <span>
-            Página {usersResult.meta.page} de{" "}
-            {Math.max(1, usersResult.meta.totalPages)}
-          </span>
+              <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-muted">
+                <span>
+                  Mostrando {filteredAccounts.length} de{" "}
+                  {usersResult.meta.total} cuentas
+                  {hasAccountsSearch ? ` para «${activeSearch}»` : ""}
+                </span>
+                <span>
+                  Página {usersResult.meta.page} de{" "}
+                  {Math.max(1, usersResult.meta.totalPages)}
+                </span>
+              </div>
+
+              <Pagination
+                page={usersResult.meta.page}
+                pageCount={usersResult.meta.totalPages}
+                onPageChange={(nextPage) =>
+                  navigateAccounts({ search: activeSearch, page: nextPage })
+                }
+              />
+            </>
+          )}
         </div>
-
-        <Pagination
-          page={usersResult.meta.page}
-          pageCount={usersResult.meta.totalPages}
-          onPageChange={(nextPage) => navigateWithParam("page", nextPage)}
-        />
       </section>
     </div>
   );

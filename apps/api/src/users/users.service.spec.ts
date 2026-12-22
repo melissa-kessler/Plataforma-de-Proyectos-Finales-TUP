@@ -4,20 +4,25 @@ import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PasswordHasher, TokenService } from '@nestjs/authentication';
 import { Mailer } from '@nestjs/mail';
-import { ArrayContains, Not } from 'typeorm';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { Brackets } from 'typeorm';
 import { UsersService } from './users.service';
 import {
-  type PublicStudent,
   type SafeUser,
   User,
   UserRole,
   UserStatus,
 } from './entities/user.entity';
-import { PaginationDto } from '../common/dto/pagination.dto';
+import { SearchUsersDto } from './dto/search-users.dto';
 import { ProfilesService } from '../profiles/profiles.service';
 import type { Profile } from '../profiles/entities/profile.entity';
 import { AccountApprovedMail } from './mails/account-approved.mail';
 import { AccountCreatedMail } from './mails/account-created.mail';
+import {
+  DOMAIN_EVENTS,
+  UserApprovedEvent,
+  UserPendingEvent,
+} from '../common/events/domain-events';
 
 const makeSafeUser = (overrides: Partial<SafeUser> = {}): SafeUser => ({
   id: '06604ab8-e06b-4b22-a723-f47e2c67671f',
@@ -38,8 +43,22 @@ const makeUserEntity = (overrides: Partial<User> = {}): User =>
     ...overrides,
   }) as User;
 
-const makePagination = (page = 1, limit = 10): PaginationDto =>
-  Object.assign(new PaginationDto(), { page, limit });
+const makeSearchQuery = (
+  page = 1,
+  limit = 10,
+  search?: string,
+): SearchUsersDto =>
+  Object.assign(new SearchUsersDto(), { page, limit, search });
+
+const inspectBrackets = (arg: unknown) => {
+  expect(arg).toBeInstanceOf(Brackets);
+  const subQb = {
+    where: jest.fn().mockReturnThis(),
+    orWhere: jest.fn().mockReturnThis(),
+  };
+  (arg as Brackets).whereFactory(subQb as any);
+  return subQb;
+};
 
 const makeProfile = (overrides: Partial<Profile> = {}): Profile =>
   ({
@@ -61,9 +80,17 @@ describe('UsersService', () => {
   let service: UsersService;
 
   const queryBuilderMock = {
+    select: jest.fn(),
     addSelect: jest.fn(),
     where: jest.fn(),
+    andWhere: jest.fn(),
+    orderBy: jest.fn(),
+    addOrderBy: jest.fn(),
+    skip: jest.fn(),
+    take: jest.fn(),
     getOne: jest.fn(),
+    getRawMany: jest.fn(),
+    getManyAndCount: jest.fn(),
   };
 
   const userRepoMock = {
@@ -98,11 +125,21 @@ describe('UsersService', () => {
     get: jest.fn(),
   };
 
+  const eventEmitterMock = {
+    emit: jest.fn(),
+  };
+
   beforeEach(async () => {
     jest.resetAllMocks();
     userRepoMock.createQueryBuilder.mockReturnValue(queryBuilderMock);
+    queryBuilderMock.select.mockReturnThis();
     queryBuilderMock.addSelect.mockReturnThis();
     queryBuilderMock.where.mockReturnThis();
+    queryBuilderMock.andWhere.mockReturnThis();
+    queryBuilderMock.orderBy.mockReturnThis();
+    queryBuilderMock.addOrderBy.mockReturnThis();
+    queryBuilderMock.skip.mockReturnThis();
+    queryBuilderMock.take.mockReturnThis();
     configServiceMock.get.mockReturnValue('http://localhost:3000');
 
     const module: TestingModule = await Test.createTestingModule({
@@ -131,6 +168,10 @@ describe('UsersService', () => {
         {
           provide: ConfigService,
           useValue: configServiceMock,
+        },
+        {
+          provide: EventEmitter2,
+          useValue: eventEmitterMock,
         },
       ],
     }).compile();
@@ -177,6 +218,15 @@ describe('UsersService', () => {
       expect(userRepoMock.save).toHaveBeenCalledWith(createdEntity);
       expect(profilesServiceMock.createDefault).not.toHaveBeenCalled();
       expect(mailerMock.send).not.toHaveBeenCalled();
+      expect(eventEmitterMock.emit).toHaveBeenCalledWith(
+        DOMAIN_EVENTS.USER_PENDING,
+        new UserPendingEvent(
+          createdEntity.id,
+          createdEntity.firstName,
+          createdEntity.lastName,
+          'nuevo@utn.edu.ar',
+        ),
+      );
       expect(result).toEqual({
         id: createdEntity.id,
         firstName: createdEntity.firstName,
@@ -205,6 +255,7 @@ describe('UsersService', () => {
       expect(userRepoMock.save).not.toHaveBeenCalled();
       expect(profilesServiceMock.createDefault).not.toHaveBeenCalled();
       expect(mailerMock.send).not.toHaveBeenCalled();
+      expect(eventEmitterMock.emit).not.toHaveBeenCalled();
     });
   });
 
@@ -261,6 +312,7 @@ describe('UsersService', () => {
             'http://localhost:3000/recuperar-contrasena?email=alumno.nuevo%40utn.edu.ar',
         },
       });
+      expect(eventEmitterMock.emit).not.toHaveBeenCalled();
       expect(result).toEqual({
         id: createdEntity.id,
         firstName: createdEntity.firstName,
@@ -377,19 +429,27 @@ describe('UsersService', () => {
   });
 
   describe('findAll', () => {
-    it('deberia devolver los usuarios no pendientes y la metadata de paginacion', async () => {
+    it('deberia devolver los usuarios no pendientes y la metadata de paginacion sin incluir contraseña', async () => {
       const user = makeSafeUser();
-      const pagination = makePagination(2, 5);
-      userRepoMock.findAndCount.mockResolvedValue([[user], 12]);
+      const query = makeSearchQuery(2, 5);
+      queryBuilderMock.getManyAndCount.mockResolvedValue([[user], 12]);
 
-      const result = await service.findAll(pagination);
+      const result = await service.findAll(query);
 
-      expect(userRepoMock.findAndCount).toHaveBeenCalledWith({
-        where: { status: Not(UserStatus.PENDING) },
-        skip: 5,
-        take: 5,
-        order: { createdAt: 'DESC', id: 'ASC' },
-      });
+      expect(userRepoMock.createQueryBuilder).toHaveBeenCalledWith('user');
+      expect(queryBuilderMock.where).toHaveBeenCalledWith(
+        'user.status != :status',
+        { status: UserStatus.PENDING },
+      );
+      expect(queryBuilderMock.andWhere).not.toHaveBeenCalled();
+      expect(queryBuilderMock.addSelect).not.toHaveBeenCalled();
+      expect(queryBuilderMock.orderBy).toHaveBeenCalledWith(
+        'user.createdAt',
+        'DESC',
+      );
+      expect(queryBuilderMock.addOrderBy).toHaveBeenCalledWith('user.id', 'ASC');
+      expect(queryBuilderMock.skip).toHaveBeenCalledWith(5);
+      expect(queryBuilderMock.take).toHaveBeenCalledWith(5);
       expect(result.data).toEqual([user]);
       expect(result.meta).toEqual({
         total: 12,
@@ -400,22 +460,96 @@ describe('UsersService', () => {
         hasPreviousPage: true,
       });
     });
+
+    it('deberia ignorar una busqueda vacia o con solo espacios', async () => {
+      queryBuilderMock.getManyAndCount.mockResolvedValue([[], 0]);
+
+      await service.findAll(makeSearchQuery(1, 10, '   '));
+
+      expect(queryBuilderMock.where).toHaveBeenCalledWith(
+        'user.status != :status',
+        { status: UserStatus.PENDING },
+      );
+      expect(queryBuilderMock.andWhere).not.toHaveBeenCalled();
+    });
+
+    it('deberia dividir la busqueda en hasta 5 palabras agrupadas por nombre, apellido o correo', async () => {
+      queryBuilderMock.getManyAndCount.mockResolvedValue([[], 0]);
+
+      await service.findAll(
+        makeSearchQuery(1, 10, '  uno dos tres cuatro cinco seis '),
+      );
+
+      expect(queryBuilderMock.where).toHaveBeenCalledWith(
+        'user.status != :status',
+        { status: UserStatus.PENDING },
+      );
+      expect(queryBuilderMock.andWhere).toHaveBeenCalledTimes(5);
+
+      const firstSubQb = inspectBrackets(queryBuilderMock.andWhere.mock.calls[0][0]);
+      expect(firstSubQb.where).toHaveBeenCalledWith('user.firstName ILIKE :w0', {
+        w0: '%uno%',
+      });
+      expect(firstSubQb.orWhere).toHaveBeenCalledWith('user.lastName ILIKE :w0', {
+        w0: '%uno%',
+      });
+      expect(firstSubQb.orWhere).toHaveBeenCalledWith('user.email ILIKE :w0', {
+        w0: '%uno%',
+      });
+
+      const fifthSubQb = inspectBrackets(queryBuilderMock.andWhere.mock.calls[4][0]);
+      expect(fifthSubQb.where).toHaveBeenCalledWith('user.firstName ILIKE :w4', {
+        w4: '%cinco%',
+      });
+      expect(fifthSubQb.orWhere).toHaveBeenCalledWith('user.lastName ILIKE :w4', {
+        w4: '%cinco%',
+      });
+      expect(fifthSubQb.orWhere).toHaveBeenCalledWith('user.email ILIKE :w4', {
+        w4: '%cinco%',
+      });
+    });
+
+    it('deberia escapar los comodines de busqueda en la consulta de usuarios', async () => {
+      queryBuilderMock.getManyAndCount.mockResolvedValue([[], 0]);
+
+      await service.findAll(makeSearchQuery(1, 10, '50%_a\\b'));
+
+      expect(queryBuilderMock.andWhere).toHaveBeenCalledTimes(1);
+      const subQb = inspectBrackets(queryBuilderMock.andWhere.mock.calls[0][0]);
+      expect(subQb.where).toHaveBeenCalledWith('user.firstName ILIKE :w0', {
+        w0: '%50\\%\\_a\\\\b%',
+      });
+      expect(subQb.orWhere).toHaveBeenCalledWith('user.lastName ILIKE :w0', {
+        w0: '%50\\%\\_a\\\\b%',
+      });
+      expect(subQb.orWhere).toHaveBeenCalledWith('user.email ILIKE :w0', {
+        w0: '%50\\%\\_a\\\\b%',
+      });
+    });
   });
 
   describe('findPending', () => {
-    it('deberia devolver los usuarios pendientes y la metadata de paginacion', async () => {
+    it('deberia devolver los usuarios pendientes y la metadata de paginacion sin incluir contraseña', async () => {
       const pendingUser = makeSafeUser({ status: UserStatus.PENDING });
-      const pagination = makePagination(1, 10);
-      userRepoMock.findAndCount.mockResolvedValue([[pendingUser], 1]);
+      const query = makeSearchQuery(1, 10);
+      queryBuilderMock.getManyAndCount.mockResolvedValue([[pendingUser], 1]);
 
-      const result = await service.findPending(pagination);
+      const result = await service.findPending(query);
 
-      expect(userRepoMock.findAndCount).toHaveBeenCalledWith({
-        where: { status: UserStatus.PENDING },
-        skip: 0,
-        take: 10,
-        order: { createdAt: 'DESC', id: 'ASC' },
-      });
+      expect(userRepoMock.createQueryBuilder).toHaveBeenCalledWith('user');
+      expect(queryBuilderMock.where).toHaveBeenCalledWith(
+        'user.status = :status',
+        { status: UserStatus.PENDING },
+      );
+      expect(queryBuilderMock.andWhere).not.toHaveBeenCalled();
+      expect(queryBuilderMock.addSelect).not.toHaveBeenCalled();
+      expect(queryBuilderMock.orderBy).toHaveBeenCalledWith(
+        'user.createdAt',
+        'DESC',
+      );
+      expect(queryBuilderMock.addOrderBy).toHaveBeenCalledWith('user.id', 'ASC');
+      expect(queryBuilderMock.skip).toHaveBeenCalledWith(0);
+      expect(queryBuilderMock.take).toHaveBeenCalledWith(10);
       expect(result.data).toEqual([pendingUser]);
       expect(result.meta).toEqual({
         total: 1,
@@ -426,78 +560,85 @@ describe('UsersService', () => {
         hasPreviousPage: false,
       });
     });
-  });
 
-  describe('findPublicStudents', () => {
-    it('deberia devolver los estudiantes activos con datos publicos y paginacion', async () => {
-      const publicStudent: PublicStudent = {
-        id: '06604ab8-e06b-4b22-a723-f47e2c67671f',
-        firstName: 'Alumno',
-        lastName: 'Prueba',
-      };
-      const pagination = makePagination(1, 10);
-      userRepoMock.findAndCount.mockResolvedValue([[publicStudent], 1]);
+    it('deberia ignorar una busqueda vacia o con solo espacios en pendientes', async () => {
+      queryBuilderMock.getManyAndCount.mockResolvedValue([[], 0]);
 
-      const result = await service.findPublicStudents(pagination);
+      await service.findPending(makeSearchQuery(1, 10, '   '));
 
-      expect(userRepoMock.findAndCount).toHaveBeenCalledWith({
-        where: {
-          roles: ArrayContains([UserRole.STUDENT]),
-          status: UserStatus.ACTIVE,
-        },
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-        },
-        skip: 0,
-        take: 10,
-        order: { createdAt: 'DESC', id: 'ASC' },
+      expect(queryBuilderMock.where).toHaveBeenCalledWith(
+        'user.status = :status',
+        { status: UserStatus.PENDING },
+      );
+      expect(queryBuilderMock.andWhere).not.toHaveBeenCalled();
+    });
+
+    it('deberia filtrar solicitudes pendientes por multiples palabras manteniendo el estado pendiente', async () => {
+      const pendingUser = makeSafeUser({
+        firstName: 'Ana',
+        lastName: 'Perez',
+        status: UserStatus.PENDING,
       });
-      expect(result.data).toEqual([publicStudent]);
+      const query = makeSearchQuery(1, 5, 'Perez Ana');
+      queryBuilderMock.getManyAndCount.mockResolvedValue([[pendingUser], 1]);
+
+      const result = await service.findPending(query);
+
+      expect(queryBuilderMock.where).toHaveBeenCalledWith(
+        'user.status = :status',
+        { status: UserStatus.PENDING },
+      );
+      expect(queryBuilderMock.andWhere).toHaveBeenCalledTimes(2);
+
+      const firstSubQb = inspectBrackets(queryBuilderMock.andWhere.mock.calls[0][0]);
+      expect(firstSubQb.where).toHaveBeenCalledWith('user.firstName ILIKE :w0', {
+        w0: '%Perez%',
+      });
+      expect(firstSubQb.orWhere).toHaveBeenCalledWith('user.lastName ILIKE :w0', {
+        w0: '%Perez%',
+      });
+      expect(firstSubQb.orWhere).toHaveBeenCalledWith('user.email ILIKE :w0', {
+        w0: '%Perez%',
+      });
+
+      const secondSubQb = inspectBrackets(queryBuilderMock.andWhere.mock.calls[1][0]);
+      expect(secondSubQb.where).toHaveBeenCalledWith('user.firstName ILIKE :w1', {
+        w1: '%Ana%',
+      });
+      expect(secondSubQb.orWhere).toHaveBeenCalledWith('user.lastName ILIKE :w1', {
+        w1: '%Ana%',
+      });
+      expect(secondSubQb.orWhere).toHaveBeenCalledWith('user.email ILIKE :w1', {
+        w1: '%Ana%',
+      });
+
+      expect(result.data).toEqual([pendingUser]);
       expect(result.meta).toEqual({
         total: 1,
         page: 1,
-        limit: 10,
+        limit: 5,
         totalPages: 1,
         hasNextPage: false,
         hasPreviousPage: false,
       });
     });
-  });
 
-  describe('findPublicStudentById', () => {
-    it('deberia devolver el estudiante publico si existe y esta activo', async () => {
-      const publicStudent: PublicStudent = {
-        id: '06604ab8-e06b-4b22-a723-f47e2c67671f',
-        firstName: 'Alumno',
-        lastName: 'Prueba',
-      };
-      userRepoMock.findOne.mockResolvedValue(publicStudent);
+    it('deberia escapar los comodines de busqueda en solicitudes pendientes', async () => {
+      queryBuilderMock.getManyAndCount.mockResolvedValue([[], 0]);
 
-      const result = await service.findPublicStudentById(publicStudent.id);
+      await service.findPending(makeSearchQuery(1, 10, '100%_test\\x'));
 
-      expect(userRepoMock.findOne).toHaveBeenCalledWith({
-        where: {
-          id: publicStudent.id,
-          roles: ArrayContains([UserRole.STUDENT]),
-          status: UserStatus.ACTIVE,
-        },
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-        },
+      expect(queryBuilderMock.andWhere).toHaveBeenCalledTimes(1);
+      const subQb = inspectBrackets(queryBuilderMock.andWhere.mock.calls[0][0]);
+      expect(subQb.where).toHaveBeenCalledWith('user.firstName ILIKE :w0', {
+        w0: '%100\\%\\_test\\\\x%',
       });
-      expect(result).toEqual(publicStudent);
-    });
-
-    it('deberia fallar si el estudiante publico no existe', async () => {
-      userRepoMock.findOne.mockResolvedValue(null);
-
-      await expect(
-        service.findPublicStudentById('id-inexistente'),
-      ).rejects.toThrow(NotFoundException);
+      expect(subQb.orWhere).toHaveBeenCalledWith('user.lastName ILIKE :w0', {
+        w0: '%100\\%\\_test\\\\x%',
+      });
+      expect(subQb.orWhere).toHaveBeenCalledWith('user.email ILIKE :w0', {
+        w0: '%100\\%\\_test\\\\x%',
+      });
     });
   });
 
@@ -600,6 +741,37 @@ describe('UsersService', () => {
     });
   });
 
+  describe('findActiveAdminIds', () => {
+    it('deberia devolver los ids de los administradores activos', async () => {
+      queryBuilderMock.getRawMany.mockResolvedValue([
+        { id: 'admin-1' },
+        { id: 'admin-2' },
+      ]);
+
+      const result = await service.findActiveAdminIds();
+
+      expect(userRepoMock.createQueryBuilder).toHaveBeenCalledWith('user');
+      expect(queryBuilderMock.select).toHaveBeenCalledWith('user.id', 'id');
+      expect(queryBuilderMock.where).toHaveBeenCalledWith(
+        'CAST(:role AS user_role_enum) = ANY(user.roles)',
+        { role: UserRole.ADMIN },
+      );
+      expect(queryBuilderMock.andWhere).toHaveBeenCalledWith(
+        'user.status = :status',
+        { status: UserStatus.ACTIVE },
+      );
+      expect(result).toEqual(['admin-1', 'admin-2']);
+    });
+
+    it('deberia devolver una lista vacia cuando no hay administradores activos', async () => {
+      queryBuilderMock.getRawMany.mockResolvedValue([]);
+
+      const result = await service.findActiveAdminIds();
+
+      expect(result).toEqual([]);
+    });
+  });
+
   describe('update', () => {
     it('deberia actualizar los campos permitidos y guardar los cambios', async () => {
       const user = makeSafeUser();
@@ -698,6 +870,10 @@ describe('UsersService', () => {
         pendingUser.id,
         true,
       );
+      expect(eventEmitterMock.emit).toHaveBeenCalledWith(
+        DOMAIN_EVENTS.USER_APPROVED,
+        new UserApprovedEvent(pendingUser.id, pendingUser.firstName),
+      );
       expect(mailerMock.send).toHaveBeenCalledWith(AccountApprovedMail, {
         to: pendingUser.email,
         data: {
@@ -749,6 +925,10 @@ describe('UsersService', () => {
 
       expect(result.status).toBe(UserStatus.ACTIVE);
       expect(userRepoMock.save).toHaveBeenCalledTimes(1);
+      expect(eventEmitterMock.emit).toHaveBeenCalledWith(
+        DOMAIN_EVENTS.USER_APPROVED,
+        new UserApprovedEvent(pendingUser.id, pendingUser.firstName),
+      );
       expect(loggerErrorSpy).toHaveBeenCalledTimes(1);
       loggerErrorSpy.mockRestore();
     });
@@ -762,6 +942,7 @@ describe('UsersService', () => {
       );
       expect(userRepoMock.save).not.toHaveBeenCalled();
       expect(profilesServiceMock.createDefault).not.toHaveBeenCalled();
+      expect(eventEmitterMock.emit).not.toHaveBeenCalled();
       expect(mailerMock.send).not.toHaveBeenCalled();
     });
 
@@ -774,6 +955,7 @@ describe('UsersService', () => {
       );
       expect(userRepoMock.save).not.toHaveBeenCalled();
       expect(profilesServiceMock.createDefault).not.toHaveBeenCalled();
+      expect(eventEmitterMock.emit).not.toHaveBeenCalled();
       expect(mailerMock.send).not.toHaveBeenCalled();
     });
 
@@ -785,6 +967,7 @@ describe('UsersService', () => {
       );
       expect(userRepoMock.save).not.toHaveBeenCalled();
       expect(profilesServiceMock.createDefault).not.toHaveBeenCalled();
+      expect(eventEmitterMock.emit).not.toHaveBeenCalled();
       expect(mailerMock.send).not.toHaveBeenCalled();
     });
   });

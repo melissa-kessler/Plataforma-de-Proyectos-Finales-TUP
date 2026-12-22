@@ -50,6 +50,22 @@ export const createUserSchema = z.object({
   role: userRoleSchema,
 });
 
+export const MAX_USER_SEARCH_LENGTH = 100;
+
+export const userSearchSchema = z
+  .string()
+  .trim()
+  .max(
+    MAX_USER_SEARCH_LENGTH,
+    `La búsqueda no puede superar los ${MAX_USER_SEARCH_LENGTH} caracteres.`,
+  );
+
+export function normalizeUserSearch(raw?: string | string[]): string {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (!value) return "";
+  return value.trim().slice(0, MAX_USER_SEARCH_LENGTH).trim();
+}
+
 export type ApproveUserInput = z.infer<typeof approveUserSchema>;
 export type UpdateUserRolesInput = z.infer<typeof updateUserRolesSchema>;
 export type CreateUserInput = z.infer<typeof createUserSchema>;
