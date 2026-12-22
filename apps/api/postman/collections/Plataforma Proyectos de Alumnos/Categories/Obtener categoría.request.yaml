@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/categories/{{categoryId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Responde con la categoría solicitada", function () {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json()).to.have.property("id");
+        pm.expect(pm.response.json()).to.have.property("name");
+      });
+    language: text/javascript
+order: 4000

@@ -21,6 +21,7 @@ export function ProjectLinks({
   if (!demoUrl && !repoUrl) return null;
   return (
     <Card padding="md" className="flex flex-col gap-3.5">
+      <h2 className="mb-1.5 text-xl font-bold">Enlaces</h2>
       {demoUrl && (
         <Button href={demoUrl} rightIcon={<span aria-hidden="true">↗</span>}>
           Ver demo en producción

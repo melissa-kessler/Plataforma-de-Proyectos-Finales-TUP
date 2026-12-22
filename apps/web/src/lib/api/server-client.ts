@@ -3,6 +3,7 @@ import { getAccessToken } from "@/lib/auth/session";
 
 export const API_INTERNAL_URL =
     process.env.API_INTERNAL_URL ?? "http://api:3001";
+export const API_FETCH_TIMEOUT_MS = 8000;
 
 export class ApiError extends Error {
     constructor(
@@ -38,6 +39,8 @@ export async function apiFetch<T>(
         }
     }
 
+    const externalSignal = init.signal;
+
     let res: Response;
     try {
         res = await fetch(`${API_INTERNAL_URL}${path}`, {
@@ -45,8 +48,12 @@ export async function apiFetch<T>(
             headers,
             body: body !== undefined ? JSON.stringify(body) : undefined,
             cache: init.cache ?? "no-store",
+            signal: externalSignal ?? AbortSignal.timeout(API_FETCH_TIMEOUT_MS),
         });
-    } catch {
+    } catch (err) {
+        if (externalSignal?.aborted) {
+            throw err;
+        }
         throw new ApiError(503, "No se pudo conectar con el servidor.");
     }
 

@@ -24,7 +24,9 @@ describe('UserPolicy', () => {
     it.each([
       'viewAll',
       'viewPending',
+      'create',
       'approve',
+      'reject',
       'reactivate',
       'view',
       'update',
@@ -43,6 +45,12 @@ describe('UserPolicy', () => {
     it('deberia delegar la validacion cuando un admin intenta suspender', () => {
       const admin = makeUser({ roles: [UserRole.ADMIN] });
       const result = policy.before(admin, 'suspend');
+      expect(result).toBeUndefined();
+    });
+
+    it('deberia delegar la validacion cuando un admin intenta cambiar roles', () => {
+      const admin = makeUser({ roles: [UserRole.ADMIN] });
+      const result = policy.before(admin, 'updateRoles');
       expect(result).toBeUndefined();
     });
 
@@ -102,6 +110,25 @@ describe('UserPolicy', () => {
     });
   });
 
+  describe('create', () => {
+    it('deberia no permitir a un student crear cuentas', () => {
+      const student = makeUser({ roles: [UserRole.STUDENT] });
+      const result = policy.create(student);
+      expect(result).toBe(false);
+    });
+
+    it('deberia no permitir a un professor crear cuentas', () => {
+      const professor = makeUser({ roles: [UserRole.PROFESSOR] });
+      const result = policy.create(professor);
+      expect(result).toBe(false);
+    });
+
+    it('deberia no permitir a un usuario no autenticado crear cuentas', () => {
+      const result = policy.create(null);
+      expect(result).toBe(false);
+    });
+  });
+
   describe('approve', () => {
     it('deberia no permitir a un student aprobar usuarios', () => {
       const student = makeUser({ roles: [UserRole.STUDENT] });
@@ -117,6 +144,25 @@ describe('UserPolicy', () => {
 
     it('deberia no permitir a un usuario no autenticado aprobar usuarios', () => {
       const result = policy.approve(null);
+      expect(result).toBe(false);
+    });
+  });
+
+  describe('reject', () => {
+    it('deberia no permitir a un student rechazar usuarios', () => {
+      const student = makeUser({ roles: [UserRole.STUDENT] });
+      const result = policy.reject(student);
+      expect(result).toBe(false);
+    });
+
+    it('deberia no permitir a un professor rechazar usuarios', () => {
+      const professor = makeUser({ roles: [UserRole.PROFESSOR] });
+      const result = policy.reject(professor);
+      expect(result).toBe(false);
+    });
+
+    it('deberia no permitir a un usuario no autenticado rechazar usuarios', () => {
+      const result = policy.reject(null);
       expect(result).toBe(false);
     });
   });
@@ -174,6 +220,40 @@ describe('UserPolicy', () => {
 
     it('deberia no permitir a un usuario no autenticado actualizar un perfil', () => {
       const result = policy.update(null, 'user-2');
+      expect(result).toBe(false);
+    });
+  });
+
+  describe('updateRoles', () => {
+    it('deberia permitir a un admin cambiar los roles de otro usuario', () => {
+      const admin = makeUser({ id: 'admin-1', roles: [UserRole.ADMIN] });
+      const result = policy.updateRoles(admin, 'user-2');
+      expect(result).toBe(true);
+    });
+
+    it('deberia no permitir a un admin cambiar sus propios roles', () => {
+      const admin = makeUser({ id: 'admin-1', roles: [UserRole.ADMIN] });
+      const result = policy.updateRoles(admin, 'admin-1');
+      expect(result).toBe(false);
+    });
+
+    it('deberia no permitir a un student cambiar roles', () => {
+      const student = makeUser({ id: 'student-1', roles: [UserRole.STUDENT] });
+      const result = policy.updateRoles(student, 'user-2');
+      expect(result).toBe(false);
+    });
+
+    it('deberia no permitir a un professor cambiar roles', () => {
+      const professor = makeUser({
+        id: 'professor-1',
+        roles: [UserRole.PROFESSOR],
+      });
+      const result = policy.updateRoles(professor, 'user-2');
+      expect(result).toBe(false);
+    });
+
+    it('deberia no permitir a un usuario no autenticado cambiar roles', () => {
+      const result = policy.updateRoles(null, 'user-2');
       expect(result).toBe(false);
     });
   });

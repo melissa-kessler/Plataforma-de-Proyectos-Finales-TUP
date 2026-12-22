@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/users/{{studentId}}/roles"
+method: PATCH
+body:
+  type: json
+  content: "{\r
+
+    \    \"roles\": [\"professor\"]\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+order: 4324

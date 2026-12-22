@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/categories/{{categoryId}}"
+method: PATCH
+body:
+  type: json
+  content: '{"name":"{{categoryName}} actualizada"}'
+auth:
+  type: bearer
+  credentials:
+    token: "{{accessToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Actualiza la categoría", function () {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().name).to.eql(pm.collectionVariables.get("categoryName") + " actualizada");
+      });
+    language: text/javascript
+order: 3000

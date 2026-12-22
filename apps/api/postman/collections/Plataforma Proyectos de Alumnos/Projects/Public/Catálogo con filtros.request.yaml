@@ -1,0 +1,4 @@
+$kind: http-request
+url: "{{baseUrl}}/projects/catalog?search=datos&technologyIds=1,4&categoryIds=1&years=2026&page=1&limit=12"
+method: GET
+order: 2000
