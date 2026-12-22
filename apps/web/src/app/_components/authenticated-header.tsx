@@ -60,7 +60,7 @@ export function AuthenticatedHeader({
         tone={role === "admin" ? "dark" : "brand"}
       />
       <Navbar links={links}>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 sm:gap-4">
           <NotificationsBell initialUnreadCount={initialUnreadCount} />
           <UserMenu name={name} onLogout={handleLogout} />
         </div>

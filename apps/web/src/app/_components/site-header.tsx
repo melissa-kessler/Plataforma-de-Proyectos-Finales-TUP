@@ -11,7 +11,7 @@ function HeaderFallback() {
     <>
       <TopBar text={SITE.topBarText} links={[...TOP_BAR_LINKS]} />
       <Navbar links={[...NAV_LINKS.publico]}>
-        <Button href={ROUTES.login} size="sm" className="px-[22px]">
+        <Button href={ROUTES.login} size="sm" className="px-4 sm:px-[22px]">
           Ingresar
         </Button>
       </Navbar>
