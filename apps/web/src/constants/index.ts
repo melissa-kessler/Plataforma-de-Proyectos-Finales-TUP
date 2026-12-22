@@ -144,6 +144,7 @@ export const ROUTES = {
   teacherPanel: "/docente",
   review: (id: string) => `/docente/revision/${id}`,
   adminPanel: "/admin",
+  myProject: (id: string) => `/mis-proyectos/${id}`,
   adminUsers: "/admin/usuarios",
   adminProjects: "/admin/proyectos",
 } as const;

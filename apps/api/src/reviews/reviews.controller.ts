@@ -17,6 +17,23 @@ export class ReviewsController {
     return this.reviewsService.findQueue();
   }
 
+    /** GET /api/reviews/mine: proyectos del alumno logueado */
+  @Get('mine')
+  @Can(ReviewPolicy, 'viewOwn')
+  findMine(@CurrentUser() user: SafeUser) {
+    return this.reviewsService.findMine(user);
+  }
+
+    /** GET /api/reviews/mine/:projectId: detalle de un proyecto del alumno */
+  @Get('mine/:projectId')
+  @Can(ReviewPolicy, 'viewOwn')
+  findMyDetail(
+    @Param('projectId', ParseIntPipe) projectId: number,
+    @CurrentUser() user: SafeUser,
+  ) {
+    return this.reviewsService.findMyDetail(projectId, user);
+  }
+
   /** GET /api/reviews/:projectId/history: historial de dictámenes */
   @Get(':projectId/history')
   @Can(ReviewPolicy, 'viewQueue') // TODO: que el alumno dueño también lo pueda ver
@@ -41,6 +58,8 @@ export class ReviewsController {
   findDetail(@Param('projectId', ParseIntPipe) projectId: number) {
     return this.reviewsService.findDetail(projectId);
   }
+
+
 
 }
 

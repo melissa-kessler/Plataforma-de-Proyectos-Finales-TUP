@@ -35,7 +35,7 @@ describe('ReviewPolicy', () => {
       expect(policy.before(null)).toBeUndefined();
     });
   });
-
+  
   describe.each(['viewQueue', 'decide'] as const)('%s', (ability) => {
     it('deberia permitir a un professor', () => {
       const professor = makeUser({ roles: [UserRole.PROFESSOR] });
@@ -49,6 +49,22 @@ describe('ReviewPolicy', () => {
 
     it('deberia no permitir a un usuario no autenticado', () => {
       expect(policy[ability](null)).toBe(false);
+    });
+  });
+
+  describe('viewOwn', () => {
+    it('deberia permitir a un student', () => {
+      const student = makeUser({ roles: [UserRole.STUDENT] });
+      expect(policy.viewOwn(student)).toBe(true);
+    });
+
+    it('deberia no permitir a un professor', () => {
+      const professor = makeUser({ roles: [UserRole.PROFESSOR] });
+      expect(policy.viewOwn(professor)).toBe(false);
+    });
+
+    it('deberia no permitir a un usuario no autenticado', () => {
+      expect(policy.viewOwn(null)).toBe(false);
     });
   });
 });

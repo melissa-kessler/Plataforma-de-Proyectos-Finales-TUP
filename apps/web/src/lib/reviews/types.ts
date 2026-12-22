@@ -34,3 +34,14 @@ export interface ReviewDetail {
     technologies: string[];
     history: ReviewHistoryItem[];
 }
+
+/* Proyecto en el dashboard del alumno. */
+export interface StudentProjectItem {
+    id: number;
+    title: string;
+    year: number;
+    submittedAt: string | null;
+    status: ProjectStatus;
+    reviewedAt: string | null;
+    lastComment: string | null;
+}
