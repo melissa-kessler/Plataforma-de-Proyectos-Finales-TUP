@@ -67,3 +67,13 @@ export const BriefcaseIcon = (p: IconProps) => (
     <path d="M4 7h16a1 1 0 011 1v11a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1zM9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M3 13h18" />
   </Svg>
 );
+export const MenuIcon = (p: IconProps) => (
+  <Svg size={22} strokeWidth={2} {...p}>
+    <path d="M4 6h16M4 12h16M4 18h16" />
+  </Svg>
+);
+export const CloseIcon = (p: IconProps) => (
+  <Svg size={22} strokeWidth={2} {...p}>
+    <path d="M18 6L6 18M6 6l12 12" />
+  </Svg>
+);
