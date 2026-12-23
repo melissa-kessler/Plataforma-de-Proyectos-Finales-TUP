@@ -12,7 +12,7 @@ const ROLE_NOTE_BODY: Record<UserRole, string> = {
   professor:
     "Revisás los proyectos finales que te asignan y emitís dictámenes académicos.",
   student:
-    "Gestionás tu perfil público y, próximamente, la carga y seguimiento de tus proyectos finales.",
+    "Gestionás tu perfil público y cargás tus proyectos finales para que los revise un docente.",
 };
 
 const ROLE_NOTE_TITLE: Record<UserRole, string> = {
@@ -52,6 +52,14 @@ export function DashboardSidebarClient({
     pathname === ROUTES.adminProjects ||
     pathname.startsWith(`${ROUTES.adminProjects}/`);
   const isProfileActive = pathname === ROUTES.profile;
+  const isReviewActive =
+    pathname === ROUTES.teacherPanel ||
+    pathname.startsWith(`${ROUTES.teacherPanel}/`);
+  const isNewProjectActive = pathname === ROUTES.newProject;
+  const isMyProjectsActive =
+    !isNewProjectActive &&
+    (pathname === ROUTES.myProjects ||
+      pathname.startsWith(`${ROUTES.myProjects}/`));
 
   const noteTitle =
     roles.length > 1
@@ -98,7 +106,11 @@ export function DashboardSidebarClient({
 
       {isProfessor && (
         <>
-          <DisabledSidebarItem label="Proyectos asignados" />
+          <SidebarItem
+            label="Proyectos asignados"
+            href={ROUTES.teacherPanel}
+            active={isReviewActive}
+          />
           <DisabledSidebarItem label="Estudiantes" />
         </>
       )}
@@ -110,8 +122,16 @@ export function DashboardSidebarClient({
             href={ROUTES.profile}
             active={isProfileActive}
           />
-          <DisabledSidebarItem label="Mis proyectos" />
-          <DisabledSidebarItem label="Cargar proyecto" />
+          <SidebarItem
+            label="Mis proyectos"
+            href={ROUTES.myProjects}
+            active={isMyProjectsActive}
+          />
+          <SidebarItem
+            label="Cargar proyecto"
+            href={ROUTES.newProject}
+            active={isNewProjectActive}
+          />
         </>
       )}
 

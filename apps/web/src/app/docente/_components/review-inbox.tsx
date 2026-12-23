@@ -101,7 +101,7 @@ export function ReviewInbox({ items }: { items: ReviewQueueItem[] }) {
 
     const statusOptions = [
         { value: "todos" as StatusFilter, label: "Todos", count: items.length },
-        ...PROJECT_STATUSES.map((s) => ({ value: s as StatusFilter, label: PROJECT_STATUS[s].label, count: counts[s] })),
+        ...PROJECT_STATUSES.filter((s) => s !== "borrador").map((s) => ({ value: s as StatusFilter, label: PROJECT_STATUS[s].label, count: counts[s] })),
     ];
 
     return (

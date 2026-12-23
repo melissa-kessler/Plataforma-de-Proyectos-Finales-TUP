@@ -1,5 +1,4 @@
 import { NotFoundException } from '@nestjs/common';
-import { IsNull, Not } from 'typeorm';
 import { ReviewsService } from './reviews.service';
 import { PublicationStatusName } from '../publication-statuses/publication-statuses.constants';
 import { UserRole, UserStatus, type SafeUser } from '../users/entities/user.entity';
@@ -39,19 +38,19 @@ describe('ReviewsService (dashboard del alumno)', () => {
   });
 
   describe('findMine', () => {
-    it('deberia buscar solo los proyectos enviados por el alumno logueado', async () => {
+    it('deberia buscar solo los proyectos del alumno logueado', async () => {
       projectsRepo.find.mockResolvedValue([]);
 
       await service.findMine(student);
 
       expect(projectsRepo.find).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { creator: { id: 'alumno-1' }, submittedAt: Not(IsNull()) },
+          where: { creator: { id: 'alumno-1' } },
         }),
       );
     });
 
-    it('deberia devolver una lista vacia si el alumno no envio proyectos', async () => {
+    it('deberia devolver una lista vacia si el alumno no tiene proyectos', async () => {
       projectsRepo.find.mockResolvedValue([]);
 
       await expect(service.findMine(student)).resolves.toEqual([]);
@@ -62,6 +61,7 @@ describe('ReviewsService (dashboard del alumno)', () => {
       [PublicationStatusName.OBSERVED, 'Falta el diagrama de clases'],
       [PublicationStatusName.APPROVED, null],
       [PublicationStatusName.REJECTED, 'Desprobado.'],
+      [PublicationStatusName.DRAFT, null],
     ])('deberia devolver el estado %s con su observacion', async (status, comment) => {
       projectsRepo.find.mockResolvedValue([makeProject(status, comment)]);
 

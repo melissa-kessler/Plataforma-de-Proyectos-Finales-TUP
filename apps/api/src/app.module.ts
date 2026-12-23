@@ -17,6 +17,7 @@ import { CategoriesModule } from './categories/categories.module';
 import { TechnologiesModule } from './technologies/technologies.module';
 import { MultimediaModule } from './multimedia/multimedia.module';
 import { ReviewsModule } from './reviews/reviews.module';
+import { StudentProjectsModule } from './student-projects/student-projects.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { NotificationsModule } from './notifications/notifications.module';
 
@@ -79,6 +80,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     TechnologiesModule,
     MultimediaModule,
     ReviewsModule,
+    StudentProjectsModule,
     ProfilesModule,
     NotificationsModule,
   ],

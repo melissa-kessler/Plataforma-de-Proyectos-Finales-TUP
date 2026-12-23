@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import {
     Alert,
     AppLink,
+    Button,
     DashboardLayout,
     DefinitionList,
     InfoCard,
@@ -22,7 +23,11 @@ const STATUS_NOTICE: Record<ProjectStatus, { tone: AlertTone; title: string }> =
     observado: { tone: "warning", title: "El docente pidió cambios." },
     aprobado: { tone: "success", title: "¡Tu proyecto fue aprobado!" },
     rechazado: { tone: "error", title: "Tu proyecto fue rechazado." },
+    borrador: { tone: "note", title: "Tu proyecto es un borrador." },
 };
+
+/** Estados en los que el alumno puede editar (aprobado vuelve a revisión al guardar). */
+const EDITABLE: ProjectStatus[] = ["borrador", "observado", "aprobado"];
 
 /** Lee el proyecto en el servidor (solo si es del alumno) y arma la pantalla. */
 async function MyProjectData({ params }: { params: Promise<{ id: string }> }) {
@@ -40,13 +45,20 @@ async function MyProjectData({ params }: { params: Promise<{ id: string }> }) {
                 </div>
                 <h1 className="text-[40px] font-bold tracking-[-0.8px]">{project.title}</h1>
                 <p className="mt-3 text-lg text-ink-muted">{project.description}</p>
+                {EDITABLE.includes(project.status) && (
+                    <Button href={ROUTES.editProject(id)} className="mt-5">
+                        {project.status === "observado" ? "Corregir y reenviar" : "Editar proyecto"}
+                    </Button>
+                )}
             </div>
 
             {/* Comentario del docente */}
             <Alert tone={notice.tone} title={notice.title}>
-                {project.status === "en_revision"
-                    ? "Cuando el docente lo revise, vas a ver acá su respuesta."
-                    : (lastReview?.comment ?? "El docente no dejó comentarios.")}
+                {project.status === "borrador"
+                    ? "Todavía no lo enviaste a revisión. Podés seguir editándolo."
+                    : project.status === "en_revision"
+                      ? "Cuando el docente lo revise, vas a ver acá su respuesta."
+                      : (lastReview?.comment ?? "El docente no dejó comentarios.")}
             </Alert>
 
             <InfoCard title="Historial de revisiones">
