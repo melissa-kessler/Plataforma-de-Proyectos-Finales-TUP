@@ -52,7 +52,7 @@ export function DashboardHeaderClient({
         links={[{ label: "Ver sitio público ↗", href: ROUTES.home }]}
       />
       <Navbar links={[]}>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 sm:gap-4">
           <NotificationsBell initialUnreadCount={initialUnreadCount} />
           <UserMenu name={name} onLogout={handleLogout} />
         </div>
