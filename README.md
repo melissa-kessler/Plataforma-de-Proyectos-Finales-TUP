@@ -2,6 +2,14 @@
 
 Aplicación web de proyectos finales de alumnos de la Tecnicatura Universitaria en Programación.
 
+## Documentación
+
+- [Manual de usuario](doc/manual-de-usuario.md)
+- [Documentación técnica](doc/documentacion-tecnica.md)
+- [Requerimientos](doc/requerimientos.md)
+- [Casos de uso](doc/casos-de-uso.md)
+- [Diagrama entidad-relación](doc/diagramas/DER.puml)
+
 ## Entorno de Desarrollo con Docker
 
 ### Requisitos
