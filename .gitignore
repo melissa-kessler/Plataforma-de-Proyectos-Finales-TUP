@@ -6,6 +6,8 @@
 
 # Logs
 logs
+!apps/web/src/app/(panel)/admin/logs/
+!apps/web/src/app/(panel)/admin/logs/**
 *.log
 npm-debug.log*
 pnpm-debug.log*
