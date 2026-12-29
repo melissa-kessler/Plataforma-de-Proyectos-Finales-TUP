@@ -10,6 +10,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -19,6 +20,7 @@ import { SearchUsersDto } from './dto/search-users.dto';
 import { UserPolicy } from './user.policy';
 import { UsersService } from './users.service';
 import { param } from '../common/param';
+import type { SafeUser } from './entities/user.entity';
 
 @Controller('users')
 export class UsersController {
@@ -33,8 +35,11 @@ export class UsersController {
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @Can(UserPolicy, 'create')
-  create(@Body() createUserDto: CreateUserDto) {
-    return this.usersService.createByAdmin(createUserDto);
+  create(
+    @Body() createUserDto: CreateUserDto,
+    @CurrentUser() actor: SafeUser,
+  ) {
+    return this.usersService.createByAdmin(createUserDto, actor);
   }
 
   @Get('pending')
@@ -54,8 +59,9 @@ export class UsersController {
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateUserDto: UpdateUserDto,
+    @CurrentUser() actor: SafeUser,
   ) {
-    return this.usersService.update(id, updateUserDto);
+    return this.usersService.update(id, updateUserDto, actor);
   }
 
   @Patch(':id/roles')
@@ -63,8 +69,9 @@ export class UsersController {
   updateRoles(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateUserRolesDto: UpdateUserRolesDto,
+    @CurrentUser() actor: SafeUser,
   ) {
-    return this.usersService.updateRoles(id, updateUserRolesDto);
+    return this.usersService.updateRoles(id, updateUserRolesDto, actor);
   }
 
   @Post(':id/approve')
@@ -73,28 +80,38 @@ export class UsersController {
   approve(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() approveUserDto?: ApproveUserDto,
+    @CurrentUser() actor?: SafeUser,
   ) {
-    return this.usersService.approve(id, approveUserDto);
+    return this.usersService.approve(id, approveUserDto, actor);
   }
 
   @Post(':id/reject')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Can(UserPolicy, 'reject')
-  reject(@Param('id', ParseUUIDPipe) id: string) {
-    return this.usersService.reject(id);
+  reject(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: SafeUser,
+  ) {
+    return this.usersService.reject(id, actor);
   }
 
   @Post(':id/reactivate')
   @HttpCode(HttpStatus.OK)
   @Can(UserPolicy, 'reactivate')
-  reactivate(@Param('id', ParseUUIDPipe) id: string) {
-    return this.usersService.reactivate(id);
+  reactivate(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: SafeUser,
+  ) {
+    return this.usersService.reactivate(id, actor);
   }
 
   @Post(':id/suspend')
   @HttpCode(HttpStatus.OK)
   @Can(UserPolicy, 'suspend', param('id'))
-  suspend(@Param('id', ParseUUIDPipe) id: string) {
-    return this.usersService.suspend(id);
+  suspend(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: SafeUser,
+  ) {
+    return this.usersService.suspend(id, actor);
   }
 }

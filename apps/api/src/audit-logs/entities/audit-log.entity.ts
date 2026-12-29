@@ -18,17 +18,29 @@ export class AuditLog {
   @Column({ name: 'actor_email', type: 'varchar', length: 255, nullable: true })
   actorEmail: string | null;
 
-  @Column({ type: 'varchar', length: 10 })
-  method: string;
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  action: string | null;
 
-  @Column({ type: 'varchar', length: 500 })
-  path: string;
+  @Column({ name: 'entity_type', type: 'varchar', length: 100, nullable: true })
+  entityType: string | null;
 
-  @Column({ name: 'status_code', type: 'smallint' })
-  statusCode: number;
+  @Column({ name: 'entity_id', type: 'varchar', length: 100, nullable: true })
+  entityId: string | null;
 
-  @Column({ name: 'duration_ms', type: 'integer' })
-  durationMs: number;
+  @Column({ type: 'jsonb', nullable: true })
+  changes: Record<string, unknown> | null;
+
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  method: string | null;
+
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  path: string | null;
+
+  @Column({ name: 'status_code', type: 'smallint', nullable: true })
+  statusCode: number | null;
+
+  @Column({ name: 'duration_ms', type: 'integer', nullable: true })
+  durationMs: number | null;
 
   @Column({ type: 'varchar', length: 255, nullable: true })
   error: string | null;

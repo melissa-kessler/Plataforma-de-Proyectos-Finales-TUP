@@ -158,11 +158,15 @@ docker compose exec api npm run test
 
 ## 6. Logs de auditoría
 
-El middleware registra las solicitudes HTTP, incluidos los errores y rechazos de
-autenticación, en `audit_logs`. No almacena cuerpos, tokens ni parámetros de
-consulta. La API `GET /api/audit-logs` y la
-sección `/admin/logs` están reservadas a administradores.
+El middleware registra los errores HTTP, incluidos los rechazos de
+autenticación; los servicios registran eventos relevantes como cambios de
+proyectos y cuentas. Los GET exitosos no se guardan. Los eventos incluyen los
+campos modificados, pero no cuerpos, contraseñas, tokens, comentarios ni valores
+de campos de texto libre. La API `GET /api/audit-logs` y la sección
+`/admin/logs` están reservadas a administradores.
 
-En desarrollo, TypeORM crea la tabla mediante `synchronize`. Antes de desplegar
-una versión en producción (donde `synchronize` está desactivado), ejecutar una
-vez `apps/api/migrations/20261228-create-audit-logs.sql` contra la base de datos.
+En desarrollo, TypeORM crea y actualiza la tabla mediante `synchronize`. Antes
+de desplegar en producción (donde `synchronize` está desactivado), ejecutar en
+orden `apps/api/migrations/20261228-create-audit-logs.sql` y
+`apps/api/migrations/20261228-add-audit-domain-events.sql` contra la base de
+datos.

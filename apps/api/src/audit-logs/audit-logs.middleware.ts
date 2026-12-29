@@ -18,20 +18,28 @@ export class AuditLogsMiddleware {
     const startedAt = Date.now();
 
     response.once('finish', () => {
+      const statusCode = response.statusCode;
+      if (statusCode < 400) {
+        return;
+      }
+
       const authenticatedRequest = request as AuthenticatedRequest;
       const routePath = request.route?.path;
       const normalizedPath =
         typeof routePath === 'string'
           ? `${request.baseUrl}${routePath}`
           : path;
-      const statusCode = response.statusCode;
-      const error =
-        statusCode >= 400
-          ? (response.statusMessage || `HTTP ${statusCode}`).slice(0, 255)
-          : null;
+      const error = (response.statusMessage || `HTTP ${statusCode}`).slice(
+        0,
+        255,
+      );
 
       void this.auditLogsService
         .record({
+          action: 'http.error',
+          entityType: null,
+          entityId: null,
+          changes: null,
           actorId: authenticatedRequest.user?.id ?? null,
           actorEmail: authenticatedRequest.user?.email ?? null,
           method: request.method,

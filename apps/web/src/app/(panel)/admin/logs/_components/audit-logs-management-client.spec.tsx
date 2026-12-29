@@ -21,11 +21,18 @@ describe("AuditLogsManagementClient", () => {
               id: "event-1",
               actorId: "actor-1",
               actorEmail: "admin@example.com",
-              method: "PATCH",
-              path: "/api/users/:id",
-              statusCode: 500,
-              durationMs: 42,
-              error: "Internal Server Error",
+              action: "project.updated",
+              entityType: "project",
+              entityId: "42",
+              changes: {
+                fields: ["title"],
+                status: { from: "draft", to: "draft" },
+              },
+              method: null,
+              path: null,
+              statusCode: null,
+              durationMs: null,
+              error: null,
               createdAt: "2026-12-28T20:00:00.000Z",
             },
           ],
@@ -44,7 +51,9 @@ describe("AuditLogsManagementClient", () => {
     expect(screen.getByRole("table", { name: "Logs de auditoría" })).toHaveTextContent(
       "admin@example.com",
     );
-    expect(screen.getByText("Internal Server Error")).toBeInTheDocument();
+    expect(screen.getByText("Proyecto actualizado")).toBeInTheDocument();
+    expect(screen.getByText("Proyecto #42")).toBeInTheDocument();
+    expect(screen.getByText("Ver detalle")).toBeInTheDocument();
     expect(screen.getByText("Mostrando 1 de 11 eventos")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Siguiente ›" }));

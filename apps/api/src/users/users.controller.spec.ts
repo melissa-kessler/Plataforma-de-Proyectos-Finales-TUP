@@ -61,11 +61,12 @@ describe('UsersController', () => {
       ...dto,
       status: UserStatus.ACTIVE,
     });
+    const actor = makeSafeUser({ roles: [UserRole.ADMIN] });
     usersServiceMock.createByAdmin.mockResolvedValue(created);
 
-    const result = await controller.create(dto);
+    const result = await controller.create(dto, actor);
 
-    expect(usersServiceMock.createByAdmin).toHaveBeenCalledWith(dto);
+    expect(usersServiceMock.createByAdmin).toHaveBeenCalledWith(dto, actor);
     expect(result).toEqual(created);
   });
 
@@ -105,52 +106,69 @@ describe('UsersController', () => {
   it('deberia delegar la actualizacion de roles al servicio', async () => {
     const dto = { roles: [UserRole.PROFESSOR] };
     const updated = makeSafeUser({ roles: [UserRole.PROFESSOR] });
+    const actor = makeSafeUser({ roles: [UserRole.ADMIN] });
     usersServiceMock.updateRoles.mockResolvedValue(updated);
 
-    const result = await controller.updateRoles(updated.id, dto);
+    const result = await controller.updateRoles(updated.id, dto, actor);
 
-    expect(usersServiceMock.updateRoles).toHaveBeenCalledWith(updated.id, dto);
+    expect(usersServiceMock.updateRoles).toHaveBeenCalledWith(
+      updated.id,
+      dto,
+      actor,
+    );
     expect(result).toEqual(updated);
   });
 
   it('deberia delegar la aprobacion de un usuario al servicio', async () => {
     const dto = { roles: [UserRole.STUDENT] };
     const approved = makeSafeUser({ status: UserStatus.ACTIVE });
+    const actor = makeSafeUser({ roles: [UserRole.ADMIN] });
     usersServiceMock.approve.mockResolvedValue(approved);
 
-    const result = await controller.approve(approved.id, dto);
+    const result = await controller.approve(approved.id, dto, actor);
 
-    expect(usersServiceMock.approve).toHaveBeenCalledWith(approved.id, dto);
+    expect(usersServiceMock.approve).toHaveBeenCalledWith(
+      approved.id,
+      dto,
+      actor,
+    );
     expect(result).toEqual(approved);
   });
 
   it('deberia delegar el rechazo de una solicitud pendiente al servicio', async () => {
+    const actor = makeSafeUser({ roles: [UserRole.ADMIN] });
     usersServiceMock.reject.mockResolvedValue(undefined);
 
-    await controller.reject('06604ab8-e06b-4b22-a723-f47e2c67671f');
+    await controller.reject('06604ab8-e06b-4b22-a723-f47e2c67671f', actor);
 
     expect(usersServiceMock.reject).toHaveBeenCalledWith(
       '06604ab8-e06b-4b22-a723-f47e2c67671f',
+      actor,
     );
   });
 
   it('deberia delegar la reactivacion de una cuenta al servicio', async () => {
     const reactivated = makeSafeUser({ status: UserStatus.ACTIVE });
+    const actor = makeSafeUser({ roles: [UserRole.ADMIN] });
     usersServiceMock.reactivate.mockResolvedValue(reactivated);
 
-    const result = await controller.reactivate(reactivated.id);
+    const result = await controller.reactivate(reactivated.id, actor);
 
-    expect(usersServiceMock.reactivate).toHaveBeenCalledWith(reactivated.id);
+    expect(usersServiceMock.reactivate).toHaveBeenCalledWith(
+      reactivated.id,
+      actor,
+    );
     expect(result).toEqual(reactivated);
   });
 
   it('deberia delegar la suspension de una cuenta al servicio', async () => {
     const suspended = makeSafeUser({ status: UserStatus.SUSPENDED });
+    const actor = makeSafeUser({ roles: [UserRole.ADMIN] });
     usersServiceMock.suspend.mockResolvedValue(suspended);
 
-    const result = await controller.suspend(suspended.id);
+    const result = await controller.suspend(suspended.id, actor);
 
-    expect(usersServiceMock.suspend).toHaveBeenCalledWith(suspended.id);
+    expect(usersServiceMock.suspend).toHaveBeenCalledWith(suspended.id, actor);
     expect(result).toEqual(suspended);
   });
 });

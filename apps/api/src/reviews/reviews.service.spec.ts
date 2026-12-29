@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { ReviewsService } from './reviews.service';
 import { PublicationStatusName } from '../publication-statuses/publication-statuses.constants';
 import { UserRole, UserStatus, type SafeUser } from '../users/entities/user.entity';
+import { ReviewDecision } from './dto/decide-review.dto';
 
 const student: SafeUser = {
   id: 'alumno-1',
@@ -28,13 +29,24 @@ const makeProject = (status: PublicationStatusName, comment: string | null) => (
 describe('ReviewsService (dashboard del alumno)', () => {
   let service: ReviewsService;
 
-  const projectsRepo = { find: jest.fn(), findOne: jest.fn(), existsBy: jest.fn() };
-  const statusRepo = {};
-  const reviewsRepo = { find: jest.fn() };
+  const projectsRepo = {
+    find: jest.fn(),
+    findOne: jest.fn(),
+    existsBy: jest.fn(),
+    save: jest.fn(),
+  };
+  const statusRepo = { findOneByOrFail: jest.fn() };
+  const reviewsRepo = { find: jest.fn(), create: jest.fn(), save: jest.fn() };
+  const auditLogsMock = { recordDomainEvent: jest.fn() };
 
   beforeEach(() => {
     jest.resetAllMocks();
-    service = new ReviewsService(projectsRepo as never, statusRepo as never, reviewsRepo as never);
+    service = new ReviewsService(
+      projectsRepo as never,
+      statusRepo as never,
+      reviewsRepo as never,
+      auditLogsMock as never,
+    );
   });
 
   describe('findMine', () => {
@@ -107,6 +119,50 @@ describe('ReviewsService (dashboard del alumno)', () => {
       expect(detail.status).toBe(PublicationStatusName.REJECTED);
       expect(detail.history).toHaveLength(1);
       expect(detail.history[0]).toMatchObject({ comment: 'Desprobado.', reviewer: 'Docente Prueba' });
+    });
+
+  });
+
+  describe('decide', () => {
+    it('records the decision, project status change and reviewer without storing the comment', async () => {
+        const reviewer: SafeUser = {
+          ...student,
+          id: 'docente-1',
+          email: 'docente@utn.edu.ar',
+          roles: [UserRole.PROFESSOR],
+        };
+        const project = makeProject(PublicationStatusName.PENDING, null);
+        projectsRepo.findOne.mockResolvedValue(project);
+        statusRepo.findOneByOrFail.mockResolvedValue({
+          name: PublicationStatusName.OBSERVED,
+        });
+        reviewsRepo.create.mockImplementation((review) => review);
+        reviewsRepo.save.mockResolvedValue({ id: 'review-1' });
+
+        await service.decide(
+          project.id,
+          {
+            decision: ReviewDecision.OBSERVED,
+            comment: 'Falta una descripción.',
+          },
+          reviewer,
+        );
+
+        expect(auditLogsMock.recordDomainEvent).toHaveBeenCalledWith({
+          action: 'project.reviewed',
+          entityType: 'project',
+          entityId: String(project.id),
+          actorId: reviewer.id,
+          actorEmail: reviewer.email,
+          changes: {
+            status: {
+              from: PublicationStatusName.PENDING,
+              to: PublicationStatusName.OBSERVED,
+            },
+            decision: ReviewDecision.OBSERVED,
+            commentProvided: true,
+          },
+      });
     });
   });
 });

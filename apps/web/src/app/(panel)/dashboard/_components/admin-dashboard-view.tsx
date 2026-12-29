@@ -16,6 +16,7 @@ import { buildExpiredSessionLoginUrl } from "@/lib/auth/dal";
 import { cn } from "@/lib/cn";
 import { getAdminProjects } from "@/lib/projects/admin-api";
 import { getAuditLogs } from "@/lib/audit-logs/api";
+import { formatAuditAction, formatAuditEntity } from "@/lib/audit-logs/presentation";
 import type { AuditLogEntry } from "@/lib/audit-logs/types";
 import { getPendingUsers, getUsers } from "@/lib/users/api";
 import { ServerErrorState } from "@/app/_components/server-error-state";
@@ -169,7 +170,6 @@ export async function AdminDashboardView() {
           >
             <div className="flex items-start justify-between gap-2">
               <h3 className="text-xl font-bold text-ink">Ver logs</h3>
-              <Pill tone="approved">Disponible</Pill>
             </div>
             <p className="text-[15px] leading-relaxed text-ink-muted">
               Consultá la actividad y los errores de la plataforma.
@@ -212,14 +212,20 @@ export async function AdminDashboardView() {
                 >
                   <div className="min-w-0 space-y-1">
                     <p className="truncate font-mono text-xs text-ink">
-                      {log.method} {log.path}
+                      {formatAuditAction(log)} · {formatAuditEntity(log)}
                     </p>
                     <p className="truncate text-sm text-ink-muted">
                       {log.actorEmail ?? "No autenticado"}
                     </p>
                   </div>
-                  <Pill tone={log.statusCode >= 400 ? "rejected" : "approved"}>
-                    {log.statusCode}
+                  <Pill
+                    tone={
+                      log.statusCode !== null && log.statusCode >= 400
+                        ? "rejected"
+                        : "approved"
+                    }
+                  >
+                    {log.statusCode ?? "Registrado"}
                   </Pill>
                 </li>
               ))}

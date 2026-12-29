@@ -33,6 +33,7 @@ import {
   UserApprovedEvent,
   UserPendingEvent,
 } from '../common/events/domain-events';
+import { AuditLogsService } from '../audit-logs/audit-logs.service';
 
 const escapeLike = (value: string): string => value.replace(/[\\%_]/g, '\\$&');
 
@@ -49,6 +50,7 @@ export class UsersService {
     private readonly mailer: Mailer,
     private readonly configService: ConfigService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly auditLogsService: AuditLogsService,
   ) {}
 
   private getFrontendUrl(): string {
@@ -109,6 +111,15 @@ export class UsersService {
       createProfile: false,
     });
 
+    await this.auditLogsService.recordDomainEvent({
+      action: 'user.registered',
+      entityType: 'user',
+      entityId: safeUser.id,
+      actorId: null,
+      actorEmail: null,
+      changes: { roles: safeUser.roles, status: safeUser.status },
+    });
+
     this.eventEmitter.emit(
       DOMAIN_EVENTS.USER_PENDING,
       new UserPendingEvent(
@@ -122,7 +133,10 @@ export class UsersService {
     return safeUser;
   }
 
-  async createByAdmin(createUserDto: CreateUserDto): Promise<SafeUser> {
+  async createByAdmin(
+    createUserDto: CreateUserDto,
+    actor?: SafeUser,
+  ): Promise<SafeUser> {
     const temporaryPassword = randomBytes(32).toString('base64url');
     const safeUser = await this.createAccount({
       firstName: createUserDto.firstName,
@@ -132,6 +146,15 @@ export class UsersService {
       roles: createUserDto.roles,
       status: UserStatus.ACTIVE,
       createProfile: true,
+    });
+
+    await this.auditLogsService.recordDomainEvent({
+      action: 'user.created',
+      entityType: 'user',
+      entityId: safeUser.id,
+      actorId: actor?.id ?? null,
+      actorEmail: actor?.email ?? null,
+      changes: { roles: safeUser.roles, status: safeUser.status },
     });
 
     const setupPasswordUrl = `${this.getFrontendUrl()}/recuperar-contrasena?email=${encodeURIComponent(safeUser.email)}`;
@@ -262,14 +285,21 @@ export class UsersService {
     return admins.map((a) => a.id);
   }
 
-  async update(id: string, updateUserDto: UpdateUserDto): Promise<SafeUser> {
+  async update(
+    id: string,
+    updateUserDto: UpdateUserDto,
+    actor?: SafeUser,
+  ): Promise<SafeUser> {
     const user = await this.findOneOrFail(id);
+    const changedFields: string[] = [];
 
     if (updateUserDto.firstName != null) {
+      if (updateUserDto.firstName !== user.firstName) changedFields.push('firstName');
       user.firstName = updateUserDto.firstName;
     }
 
     if (updateUserDto.lastName != null) {
+      if (updateUserDto.lastName !== user.lastName) changedFields.push('lastName');
       user.lastName = updateUserDto.lastName;
     }
 
@@ -286,10 +316,22 @@ export class UsersService {
         }
 
         user.email = email;
+        changedFields.push('email');
       }
     }
 
-    return this.usersRepository.save(user);
+    const saved = await this.usersRepository.save(user);
+    if (changedFields.length > 0) {
+      await this.auditLogsService.recordDomainEvent({
+        action: 'user.profile_updated',
+        entityType: 'user',
+        entityId: saved.id,
+        actorId: actor?.id ?? null,
+        actorEmail: actor?.email ?? null,
+        changes: { fields: changedFields },
+      });
+    }
+    return saved;
   }
 
   async updatePassword(id: string, passwordHash: string): Promise<void> {
@@ -299,6 +341,7 @@ export class UsersService {
   async approve(
     id: string,
     approveUserDto?: ApproveUserDto,
+    actor?: SafeUser,
   ): Promise<SafeUser> {
     const user = await this.findOneOrFail(id);
 
@@ -308,6 +351,7 @@ export class UsersService {
       );
     }
 
+    const previousRoles = user.roles;
     user.status = UserStatus.ACTIVE;
 
     if (approveUserDto?.roles) {
@@ -315,6 +359,17 @@ export class UsersService {
     }
 
     const saved = await this.usersRepository.save(user);
+    await this.auditLogsService.recordDomainEvent({
+      action: 'user.approved',
+      entityType: 'user',
+      entityId: saved.id,
+      actorId: actor?.id ?? null,
+      actorEmail: actor?.email ?? null,
+      changes: {
+        status: { from: UserStatus.PENDING, to: saved.status },
+        roles: { from: previousRoles, to: saved.roles },
+      },
+    });
     const isPublic = saved.roles.includes(UserRole.STUDENT);
 
     await this.profilesService.createDefault(saved.id, isPublic);
@@ -344,7 +399,7 @@ export class UsersService {
     return saved;
   }
 
-  async reject(id: string): Promise<void> {
+  async reject(id: string, actor?: SafeUser): Promise<void> {
     const user = await this.findOneOrFail(id);
 
     if (user.status !== UserStatus.PENDING) {
@@ -354,11 +409,20 @@ export class UsersService {
     }
 
     await this.usersRepository.delete(user.id);
+    await this.auditLogsService.recordDomainEvent({
+      action: 'user.rejected',
+      entityType: 'user',
+      entityId: user.id,
+      actorId: actor?.id ?? null,
+      actorEmail: actor?.email ?? null,
+      changes: { status: { from: user.status, to: 'rejected' } },
+    });
   }
 
   async updateRoles(
     id: string,
     updateUserRolesDto: UpdateUserRolesDto,
+    actor?: SafeUser,
   ): Promise<SafeUser> {
     const user = await this.findOneOrFail(id);
 
@@ -368,8 +432,22 @@ export class UsersService {
       );
     }
 
+    const previousRoles = user.roles;
     user.roles = updateUserRolesDto.roles;
     const saved = await this.usersRepository.save(user);
+    if (
+      JSON.stringify([...previousRoles].sort()) !==
+      JSON.stringify([...saved.roles].sort())
+    ) {
+      await this.auditLogsService.recordDomainEvent({
+        action: 'user.roles_updated',
+        entityType: 'user',
+        entityId: saved.id,
+        actorId: actor?.id ?? null,
+        actorEmail: actor?.email ?? null,
+        changes: { roles: { from: previousRoles, to: saved.roles } },
+      });
+    }
 
     if (saved.roles.includes(UserRole.STUDENT)) {
       await this.profilesService.createDefault(saved.id, true);
@@ -380,7 +458,7 @@ export class UsersService {
     return saved;
   }
 
-  async reactivate(id: string): Promise<SafeUser> {
+  async reactivate(id: string, actor?: SafeUser): Promise<SafeUser> {
     const user = await this.findOneOrFail(id);
 
     if (user.status !== UserStatus.SUSPENDED) {
@@ -389,18 +467,38 @@ export class UsersService {
 
     user.status = UserStatus.ACTIVE;
 
-    return this.usersRepository.save(user);
+    const saved = await this.usersRepository.save(user);
+    await this.auditLogsService.recordDomainEvent({
+      action: 'user.reactivated',
+      entityType: 'user',
+      entityId: saved.id,
+      actorId: actor?.id ?? null,
+      actorEmail: actor?.email ?? null,
+      changes: {
+        status: { from: UserStatus.SUSPENDED, to: saved.status },
+      },
+    });
+    return saved;
   }
 
-  async suspend(id: string): Promise<SafeUser> {
+  async suspend(id: string, actor?: SafeUser): Promise<SafeUser> {
     const user = await this.findOneOrFail(id);
 
     if (user.status === UserStatus.SUSPENDED) {
       throw new ConflictException(`El usuario con id ${id} ya está suspendido`);
     }
 
+    const previousStatus = user.status;
     user.status = UserStatus.SUSPENDED;
     const saved = await this.usersRepository.save(user);
+    await this.auditLogsService.recordDomainEvent({
+      action: 'user.suspended',
+      entityType: 'user',
+      entityId: saved.id,
+      actorId: actor?.id ?? null,
+      actorEmail: actor?.email ?? null,
+      changes: { status: { from: previousStatus, to: saved.status } },
+    });
 
     await this.tokenService.revokeAll(saved.id);
 

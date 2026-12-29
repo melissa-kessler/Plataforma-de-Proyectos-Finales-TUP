@@ -10,6 +10,6 @@ import { AuditLogsService } from './audit-logs.service';
   imports: [TypeOrmModule.forFeature([AuditLog])],
   controllers: [AuditLogsController],
   providers: [AuditLogsMiddleware, AuditLogsPolicy, AuditLogsService],
-  exports: [AuditLogsMiddleware],
+  exports: [AuditLogsMiddleware, AuditLogsService],
 })
 export class AuditLogsModule {}

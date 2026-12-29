@@ -7,6 +7,7 @@ import { PublicationStatusName } from '../publication-statuses/publication-statu
 import type { SafeUser } from '../users/entities/user.entity';
 import { DecideReviewDto, ReviewDecision } from './dto/decide-review.dto';
 import { Review } from './entities/review.entity';
+import { AuditLogsService } from '../audit-logs/audit-logs.service';
 
 
 
@@ -28,6 +29,7 @@ export class ReviewsService {
     private readonly statusRepository: Repository<PublicationStatus>,
     @InjectRepository(Review)
     private readonly reviewsRepository: Repository<Review>,
+    private readonly auditLogsService: AuditLogsService,
   ) {}
 
   /** Proyectos enviados que esperan dictamen, los más viejos primero. */
@@ -118,6 +120,22 @@ export class ReviewsService {
         comment: dto.comment ?? null,
       }),
     );
+
+    await this.auditLogsService.recordDomainEvent({
+      action: 'project.reviewed',
+      entityType: 'project',
+      entityId: String(project.id),
+      actorId: reviewer.id,
+      actorEmail: reviewer.email,
+      changes: {
+        status: {
+          from: PublicationStatusName.PENDING,
+          to: newStatus.name,
+        },
+        decision: dto.decision,
+        commentProvided: Boolean(dto.comment),
+      },
+    });
 
     return {
       reviewId: review.id,

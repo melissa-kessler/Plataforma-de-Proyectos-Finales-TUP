@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { DataTable, Pagination, Pill, type DataTableColumn } from "@/components";
 import { ROUTES } from "@/constants";
 import type { AuditLogEntry } from "@/lib/audit-logs/types";
+import { formatAuditAction, formatAuditEntity } from "@/lib/audit-logs/presentation";
 import type { PaginatedResult } from "@/lib/users/types";
 
 function formatDate(value: string): string {
@@ -24,7 +25,7 @@ export function AuditLogsManagementClient({
     {
       key: "date",
       header: "FECHA",
-      width: "150px",
+      width: "140px",
       cell: (log) => (
         <time
           dateTime={log.createdAt}
@@ -50,25 +51,59 @@ export function AuditLogsManagementClient({
     },
     {
       key: "action",
-      header: "ACCIÓN",
-      width: "minmax(0, 2fr)",
+      header: "EVENTO",
+      width: "minmax(0, 1.5fr)",
       cell: (log) => (
         <span
-          className="block truncate font-mono text-xs text-ink"
-          title={`${log.method} ${log.path}`}
+          className="block text-sm font-semibold text-ink"
+          title={formatAuditAction(log)}
         >
-          {log.method} {log.path}
+          {formatAuditAction(log)}
         </span>
+      ),
+    },
+    {
+      key: "entity",
+      header: "OBJETO",
+      width: "minmax(0, 1.2fr)",
+      cell: (log) => (
+        <span className="break-all text-sm text-ink-muted">
+          {formatAuditEntity(log)}
+        </span>
+      ),
+    },
+    {
+      key: "changes",
+      header: "CAMBIOS",
+      width: "minmax(0, 1.2fr)",
+      cell: (log) =>
+        log.changes ? (
+          <details className="text-sm text-ink-muted">
+            <summary className="cursor-pointer font-semibold text-brand">
+              Ver detalle
+            </summary>
+            <pre className="mt-2 max-w-sm overflow-auto whitespace-pre-wrap break-words text-xs">
+              {JSON.stringify(log.changes, null, 2)}
+            </pre>
+          </details>
+        ) : (
+          <span className="text-sm text-ink-faint">—</span>
       ),
     },
     {
       key: "status",
       header: "RESULTADO",
-      width: "145px",
+      width: "90px",
       cell: (log) => (
         <span className="inline-flex items-center gap-2">
-          <Pill tone={log.statusCode >= 400 ? "rejected" : "approved"}>
-            {log.statusCode}
+          <Pill
+            tone={
+              log.statusCode !== null && log.statusCode >= 400
+                ? "rejected"
+                : "approved"
+            }
+          >
+            {log.statusCode ?? "Registrado"}
           </Pill>
           {log.error && (
             <span className="truncate text-xs text-ink-muted" title={log.error}>
@@ -78,15 +113,17 @@ export function AuditLogsManagementClient({
         </span>
       ),
     },
-    {
-      key: "duration",
-      header: "DURACIÓN",
-      width: "90px",
-      align: "right",
-      cell: (log) => (
-        <span className="text-sm text-ink-muted">{log.durationMs} ms</span>
-      ),
-    },
+    // {
+    //   key: "duration",
+    //   header: "DURACIÓN",
+    //   width: "90px",
+    //   align: "right",
+    //   cell: (log) => (
+    //     <span className="text-sm text-ink-muted">
+    //       {log.durationMs === null ? "—" : `${log.durationMs} ms`}
+    //     </span>
+    //   ),
+    // },
   ];
 
   return (

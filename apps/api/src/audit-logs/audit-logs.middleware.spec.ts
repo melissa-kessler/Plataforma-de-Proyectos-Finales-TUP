@@ -49,6 +49,10 @@ describe('AuditLogsMiddleware', () => {
     expect(record).toHaveBeenCalledWith({
       actorId: '11111111-1111-4111-8111-111111111111',
       actorEmail: 'admin@example.com',
+      action: 'http.error',
+      entityType: null,
+      entityId: null,
+      changes: null,
       method: 'PATCH',
       path: '/api/users/:id',
       statusCode: 500,
@@ -57,8 +61,8 @@ describe('AuditLogsMiddleware', () => {
     });
   });
 
-  it('also records access to the audit log endpoint', async () => {
-    request.path = '/api/audit-logs';
+  it('does not persist successful GET requests', async () => {
+    request.path = '/api/projects/catalog';
     request.method = 'GET';
     request.route = undefined;
     response.statusCode = 200;
@@ -70,14 +74,7 @@ describe('AuditLogsMiddleware', () => {
 
     expect(next).toHaveBeenCalledTimes(1);
     expect(responseOnce).toHaveBeenCalledTimes(1);
-    expect(record).toHaveBeenCalledWith(
-      expect.objectContaining({
-        method: 'GET',
-        path: '/api/audit-logs',
-        statusCode: 200,
-        error: null,
-      }),
-    );
+    expect(record).not.toHaveBeenCalled();
   });
 
   it('reports persistence failures through the application logger', async () => {
