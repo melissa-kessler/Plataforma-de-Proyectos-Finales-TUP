@@ -1,0 +1,211 @@
+@startuml DER_Plataforma_Proyectos_Finales
+!theme plain
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam entity {
+  BackgroundColor #F8F9FA
+  BorderColor #444444
+}
+
+entity "users" as users {
+  * id : UUID <<PK>>
+  --
+  * first_name : VARCHAR(100)
+  * last_name : VARCHAR(100)
+  * email : VARCHAR(255) <<UK>>
+  * password : VARCHAR(255)
+  * roles : user_role_enum[]
+  * status : user_status_enum
+  * created_at : TIMESTAMPTZ
+  * updated_at : TIMESTAMPTZ
+}
+
+entity "profiles" as profiles {
+  * user_id : UUID <<PK, FK>>
+  --
+  * is_public : BOOLEAN
+  avatar_url : VARCHAR(500)
+  position : VARCHAR(100)
+  public_email : VARCHAR(255)
+  bio : TEXT
+  github_url : VARCHAR(255)
+  linkedin_url : VARCHAR(255)
+  website_url : VARCHAR(255)
+  * skills : VARCHAR(50)[]
+  * created_at : TIMESTAMPTZ
+  * updated_at : TIMESTAMPTZ
+}
+
+entity "categories" as categories {
+  * category_id : INT <<PK>>
+  --
+  * name : VARCHAR(80) <<UK>>
+}
+
+entity "publication_statuses" as publication_statuses {
+  * publication_status_id : INT <<PK>>
+  --
+  * name : VARCHAR(20) <<UK>>
+}
+
+entity "projects" as projects {
+  * project_id : INT <<PK>>
+  --
+  * creator_id : UUID <<FK>>
+  category_id : INT <<FK>>
+  * reviewer_id : UUID <<FK>>
+  * publication_status_id : INT <<FK>>
+  * is_public : BOOLEAN
+  * title : VARCHAR(150)
+  * description : TEXT
+  * year : INT
+  repository_url : VARCHAR(255)
+  demo_url : VARCHAR(255)
+  * created_at : TIMESTAMPTZ
+  submitted_at : TIMESTAMPTZ
+  reviewed_at : TIMESTAMPTZ
+  review_comments : TEXT
+  authorship_accepted_at : TIMESTAMPTZ
+}
+
+entity "technologies" as technologies {
+  * technology_id : INT <<PK>>
+  --
+  * name : VARCHAR(60) <<UK>>
+}
+
+entity "project_technologies" as project_technologies {
+  * project_id : INT <<PK, FK>>
+  * technology_id : INT <<PK, FK>>
+}
+
+entity "project_members" as project_members {
+  * project_id : INT <<PK, FK>>
+  * user_id : UUID <<PK, FK>>
+}
+
+entity "multimedia" as multimedia {
+  * multimedia_id : INT <<PK>>
+  --
+  * project_id : INT <<FK>>
+  * url : VARCHAR(255)
+  * display_order : INT
+}
+
+entity "reviews" as reviews {
+  * review_id : INT <<PK>>
+  --
+  * project_id : INT <<FK>>
+  * reviewer_id : UUID <<FK>>
+  * decision : VARCHAR(20)
+  comment : TEXT
+  * created_at : TIMESTAMPTZ
+}
+
+entity "notifications" as notifications {
+  * id : UUID <<PK>>
+  --
+  * recipient_id : UUID <<FK>>
+  * type : notification_type_enum
+  * title : VARCHAR(160)
+  * message : TEXT
+  link : VARCHAR(255)
+  read_at : TIMESTAMPTZ
+  * created_at : TIMESTAMPTZ
+}
+
+entity "audit_logs" as audit_logs {
+  * id : UUID <<PK>>
+  --
+  actor_id : UUID
+  actor_email : VARCHAR(255)
+  action : VARCHAR(100)
+  entity_type : VARCHAR(100)
+  entity_id : VARCHAR(100)
+  changes : JSONB
+  method : VARCHAR(10)
+  path : VARCHAR(500)
+  status_code : SMALLINT
+  duration_ms : INT
+  error : VARCHAR(255)
+  * created_at : TIMESTAMPTZ
+}
+
+entity "sessions" as sessions {
+  * id : TEXT <<PK>>
+  --
+  * user_id : TEXT
+  * created_at : TIMESTAMPTZ
+  * expires_at : TIMESTAMPTZ
+  * last_active_at : TIMESTAMPTZ
+  mfa : TEXT
+  metadata : JSONB
+}
+
+entity "refresh_tokens" as refresh_tokens {
+  * id : TEXT <<PK>>
+  --
+  * family_id : TEXT
+  * user_id : TEXT
+  * created_at : TIMESTAMPTZ
+  * expires_at : TIMESTAMPTZ
+  * family_expires_at : TIMESTAMPTZ
+  used_at : TIMESTAMPTZ
+  * revoked : BOOLEAN
+  claims : JSONB
+}
+
+entity "email_tokens" as email_tokens {
+  * id : TEXT <<PK>>
+  --
+  * purpose : TEXT
+  * user_id : TEXT
+  * email : TEXT
+  fingerprint : TEXT
+  * created_at : TIMESTAMPTZ
+  * expires_at : TIMESTAMPTZ
+}
+
+users ||--o| profiles : "tiene"
+users ||--o{ projects : "crea"
+users ||--o{ projects : "revisa"
+categories |o--o{ projects : "clasifica"
+publication_statuses ||--o{ projects : "estado"
+projects ||--o{ project_technologies
+technologies ||--o{ project_technologies
+projects ||--o{ project_members
+users ||--o{ project_members
+projects ||--o{ multimedia : "contiene"
+projects ||--o{ reviews : "registra"
+users ||--o{ reviews : "dictamina"
+users ||--o{ notifications : "recibe"
+
+note right of users
+  roles es un arreglo de enum,
+  no una tabla ROL.
+  status: active | pending | suspended.
+end note
+
+note right of publication_statuses
+  Valores cargados por seed:
+  draft | pending | observed |
+  approved | rejected.
+end note
+
+note bottom of project_members
+  Asociación de integrantes solamente.
+  No registra invitaciones ni respuestas.
+end note
+
+note bottom of audit_logs
+  actor_id y entity_id no tienen FK
+  para conservar trazas ante borrados.
+end note
+
+note bottom of sessions
+  user_id se guarda como dato de la
+  librería de autenticación; estas
+  entidades no declaran FK a users.
+end note
+@enduml
