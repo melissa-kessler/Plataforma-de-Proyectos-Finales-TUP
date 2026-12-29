@@ -51,6 +51,9 @@ export function DashboardSidebarClient({
   const isProjectsActive =
     pathname === ROUTES.adminProjects ||
     pathname.startsWith(`${ROUTES.adminProjects}/`);
+  const isLogsActive =
+    pathname === ROUTES.adminLogs ||
+    pathname.startsWith(`${ROUTES.adminLogs}/`);
   const isProfileActive = pathname === ROUTES.profile;
   const isReviewActive =
     pathname === ROUTES.teacherPanel ||
@@ -98,6 +101,16 @@ export function DashboardSidebarClient({
                 label={item}
                 href={ROUTES.adminProjects}
                 active={isProjectsActive}
+              />
+            );
+          }
+          if (item === "Logs") {
+            return (
+              <SidebarItem
+                key={item}
+                label={item}
+                href={ROUTES.adminLogs}
+                active={isLogsActive}
               />
             );
           }

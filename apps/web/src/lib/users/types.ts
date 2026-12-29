@@ -1,4 +1,6 @@
-export type { SafeUser, UserRole, UserStatus } from "@/lib/auth/types";
+import type { SafeUser, UserRole, UserStatus } from "@/lib/auth/types";
+
+export type { SafeUser, UserRole, UserStatus };
 
 export type PaginationMeta = {
   total: number;

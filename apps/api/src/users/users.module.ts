@@ -7,9 +7,10 @@ import { UsersService } from './users.service';
 import { ProfilesModule } from '../profiles/profiles.module';
 import { AccountApprovedMail } from './mails/account-approved.mail';
 import { AccountCreatedMail } from './mails/account-created.mail';
+import { AuditLogsModule } from '../audit-logs/audit-logs.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User]), ProfilesModule],
+  imports: [TypeOrmModule.forFeature([User]), ProfilesModule, AuditLogsModule],
   controllers: [UsersController],
   providers: [
     UsersService,

@@ -46,7 +46,7 @@ const columns: DataTableColumn<ReviewQueueItem>[] = [
         key: "year",
         header: "Año",
         width: "90px",
-        cell: (p) => `${p.career} · ${p.year}`,
+        cell: (p) => `${p.year}`,
     },
     {
         key: "waiting",

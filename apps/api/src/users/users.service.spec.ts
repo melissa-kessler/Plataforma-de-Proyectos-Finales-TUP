@@ -23,6 +23,7 @@ import {
   UserApprovedEvent,
   UserPendingEvent,
 } from '../common/events/domain-events';
+import { AuditLogsService } from '../audit-logs/audit-logs.service';
 
 const makeSafeUser = (overrides: Partial<SafeUser> = {}): SafeUser => ({
   id: '06604ab8-e06b-4b22-a723-f47e2c67671f',
@@ -128,6 +129,9 @@ describe('UsersService', () => {
   const eventEmitterMock = {
     emit: jest.fn(),
   };
+  const auditLogsMock = {
+    recordDomainEvent: jest.fn(),
+  };
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -172,6 +176,10 @@ describe('UsersService', () => {
         {
           provide: EventEmitter2,
           useValue: eventEmitterMock,
+        },
+        {
+          provide: AuditLogsService,
+          useValue: auditLogsMock,
         },
       ],
     }).compile();
@@ -238,6 +246,17 @@ describe('UsersService', () => {
         updatedAt: createdEntity.updatedAt,
       });
       expect(result).not.toHaveProperty('password');
+      expect(auditLogsMock.recordDomainEvent).toHaveBeenCalledWith({
+        action: 'user.registered',
+        entityType: 'user',
+        entityId: createdEntity.id,
+        actorId: null,
+        actorEmail: null,
+        changes: {
+          roles: [UserRole.STUDENT],
+          status: UserStatus.PENDING,
+        },
+      });
     });
 
     it('deberia rechazar la creacion si ya existe un usuario con el mismo email', async () => {
@@ -282,8 +301,13 @@ describe('UsersService', () => {
       userRepoMock.save.mockResolvedValue(createdEntity);
       profilesServiceMock.createDefault.mockResolvedValue(undefined);
       mailerMock.send.mockResolvedValue(undefined);
+      const actor = makeSafeUser({
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        email: 'admin@utn.edu.ar',
+        roles: [UserRole.ADMIN],
+      });
 
-      const result = await service.createByAdmin(dto);
+      const result = await service.createByAdmin(dto, actor);
 
       expect(userRepoMock.existsBy).toHaveBeenCalledWith({
         email: 'alumno.nuevo@utn.edu.ar',
@@ -310,6 +334,17 @@ describe('UsersService', () => {
           roles: [UserRole.STUDENT],
           setupPasswordUrl:
             'http://localhost:3000/recuperar-contrasena?email=alumno.nuevo%40utn.edu.ar',
+        },
+      });
+      expect(auditLogsMock.recordDomainEvent).toHaveBeenCalledWith({
+        action: 'user.created',
+        entityType: 'user',
+        entityId: createdEntity.id,
+        actorId: actor.id,
+        actorEmail: actor.email,
+        changes: {
+          roles: [UserRole.STUDENT],
+          status: UserStatus.ACTIVE,
         },
       });
       expect(eventEmitterMock.emit).not.toHaveBeenCalled();

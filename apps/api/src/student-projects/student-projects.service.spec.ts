@@ -42,6 +42,7 @@ describe('StudentProjectsService (carga y edición del alumno)', () => {
   const categoriesRepo = { existsBy: jest.fn() };
   const technologiesRepo = { findBy: jest.fn() };
   const usersRepo = { findOne: jest.fn() };
+  const auditLogsMock = { recordDomainEvent: jest.fn() };
 
   beforeEach(() => {
     jest.resetAllMocks();
@@ -51,6 +52,7 @@ describe('StudentProjectsService (carga y edición del alumno)', () => {
       categoriesRepo as never,
       technologiesRepo as never,
       usersRepo as never,
+      auditLogsMock as never,
     );
     // Por defecto: el estado pedido existe, "create" devuelve lo que recibe y "save" lo guarda con id
     statusRepo.findOneByOrFail.mockImplementation(({ name }) => Promise.resolve({ name }));
@@ -72,6 +74,17 @@ describe('StudentProjectsService (carga y edición del alumno)', () => {
           isPublic: false,
         }),
       );
+      expect(auditLogsMock.recordDomainEvent).toHaveBeenCalledWith({
+        action: 'project.created',
+        entityType: 'project',
+        entityId: '7',
+        actorId: student.id,
+        actorEmail: student.email,
+        changes: expect.objectContaining({
+          fields: expect.arrayContaining(['title', 'description']),
+          status: { from: null, to: PublicationStatusName.DRAFT },
+        }),
+      });
     });
 
     it('deberia dar 409 si no hay docentes para asignar', async () => {
@@ -129,6 +142,13 @@ describe('StudentProjectsService (carga y edición del alumno)', () => {
         expect(projectsRepo.save).toHaveBeenCalledWith(
           expect.objectContaining({ title: 'Gestión de inventario' }),
         );
+        expect(auditLogsMock.recordDomainEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            action: 'project.updated',
+            entityId: '7',
+            actorId: student.id,
+          }),
+        );
       },
     );
 
@@ -183,6 +203,16 @@ describe('StudentProjectsService (carga y edición del alumno)', () => {
             publicationStatus: { name: PublicationStatusName.PENDING },
             authorshipAcceptedAt: expect.any(Date),
             submittedAt: expect.any(Date),
+          }),
+        );
+        expect(auditLogsMock.recordDomainEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            action: 'project.submitted',
+            entityId: '7',
+            actorId: student.id,
+            changes: expect.objectContaining({
+              authorshipAccepted: true,
+            }),
           }),
         );
       },

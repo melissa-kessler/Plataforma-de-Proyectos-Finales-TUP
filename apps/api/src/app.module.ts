@@ -20,6 +20,7 @@ import { ReviewsModule } from './reviews/reviews.module';
 import { StudentProjectsModule } from './student-projects/student-projects.module';
 import { ProfilesModule } from './profiles/profiles.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { AuditLogsModule } from './audit-logs/audit-logs.module';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -83,6 +84,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     StudentProjectsModule,
     ProfilesModule,
     NotificationsModule,
+    AuditLogsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

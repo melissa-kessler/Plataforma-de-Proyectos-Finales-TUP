@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { ValidationPipe } from '@nestjs/common/pipes/index.js';
 import { AppModule, ObserveInstrument } from './app.module';
+import { AuditLogsMiddleware } from './audit-logs/audit-logs.middleware';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -11,6 +12,8 @@ async function bootstrap() {
   const configService = app.get(ConfigService);
 
   app.setGlobalPrefix('api');
+  const auditLogsMiddleware = app.get(AuditLogsMiddleware);
+  app.use(auditLogsMiddleware.use.bind(auditLogsMiddleware));
 
   app.useGlobalPipes(
     new ValidationPipe({

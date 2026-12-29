@@ -15,6 +15,9 @@ import { ApiError } from "@/lib/api/server-client";
 import { buildExpiredSessionLoginUrl } from "@/lib/auth/dal";
 import { cn } from "@/lib/cn";
 import { getAdminProjects } from "@/lib/projects/admin-api";
+import { getAuditLogs } from "@/lib/audit-logs/api";
+import { formatAuditAction, formatAuditEntity } from "@/lib/audit-logs/presentation";
+import type { AuditLogEntry } from "@/lib/audit-logs/types";
 import { getPendingUsers, getUsers } from "@/lib/users/api";
 import { ServerErrorState } from "@/app/_components/server-error-state";
 
@@ -39,11 +42,12 @@ export async function AdminDashboardView() {
     pendingRequests: number;
     publishedProjects: number | string;
     projectsInReview: number | string;
+    recentLogs: AuditLogEntry[] | null;
   } | null = null;
   let errorStatus: number | null = null;
 
   try {
-    const [usersResult, pendingResult, catalogResult, reviewResult] =
+    const [usersResult, pendingResult, catalogResult, reviewResult, logsResult] =
       await Promise.all([
         getUsers({ page: 1, limit: 1 }),
         getPendingUsers({ page: 1, limit: 1 }),
@@ -57,6 +61,10 @@ export async function AdminDashboardView() {
             return null;
           },
         ),
+        getAuditLogs({ page: 1, limit: 5 }).catch((err) => {
+          unstable_rethrow(err);
+          return null;
+        }),
       ]);
 
     metrics = {
@@ -64,6 +72,7 @@ export async function AdminDashboardView() {
       pendingRequests: pendingResult.meta.total,
       publishedProjects: catalogResult ? catalogResult.meta.total : "—",
       projectsInReview: reviewResult ? reviewResult.meta.total : "—",
+      recentLogs: logsResult?.data ?? null,
     };
   } catch (err) {
     unstable_rethrow(err);
@@ -152,22 +161,23 @@ export async function AdminDashboardView() {
             </span>
           </AppLink>
 
-          <Card
-            aria-disabled="true"
-            padding="md"
-            className="flex select-none flex-col gap-2 bg-brand-wash/40 opacity-60"
+          <AppLink
+            href={ROUTES.adminLogs}
+            className={cn(
+              cardStyles({ padding: "md", lift: true }),
+              "flex flex-col gap-2",
+            )}
           >
             <div className="flex items-start justify-between gap-2">
-              <h3 className="text-xl font-bold text-ink-muted">Ver logs</h3>
-              <Pill tone="neutral">Próximamente</Pill>
+              <h3 className="text-xl font-bold text-ink">Ver logs</h3>
             </div>
             <p className="text-[15px] leading-relaxed text-ink-muted">
-              Accesos, cambios de cuentas, moderación y errores de correo.
+              Consultá la actividad y los errores de la plataforma.
             </p>
-            <span className="mt-auto pt-2 text-[15px] font-semibold text-ink-faint">
-              Disponible próximamente
+            <span className="mt-auto pt-2 text-[15px] font-semibold text-brand">
+              Ir a logs ›
             </span>
-          </Card>
+          </AppLink>
         </div>
       </section>
 
@@ -179,16 +189,48 @@ export async function AdminDashboardView() {
           >
             Actividad reciente
           </h2>
-          <Pill tone="neutral">Próximamente</Pill>
+          <AppLink href={ROUTES.adminLogs} className="text-sm font-semibold text-brand">
+            Ver todos los logs ›
+          </AppLink>
         </div>
 
-        <Card
-          aria-disabled="true"
-          padding="md"
-          className="select-none bg-brand-wash/40 text-[15px] text-ink-muted opacity-70"
-        >
-          El registro cronológico de eventos y auditoría de la plataforma estará
-          disponible cuando se habilite el módulo de logs.
+        <Card padding="md">
+          {!metrics.recentLogs ? (
+            <p className="text-[15px] text-ink-muted">
+              No pudimos cargar la actividad reciente.
+            </p>
+          ) : metrics.recentLogs.length === 0 ? (
+            <p className="text-[15px] text-ink-muted">
+              Todavía no hay actividad registrada.
+            </p>
+          ) : (
+            <ul className="divide-y divide-line-soft">
+              {metrics.recentLogs.map((log) => (
+                <li
+                  key={log.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <p className="truncate font-mono text-xs text-ink">
+                      {formatAuditAction(log)} · {formatAuditEntity(log)}
+                    </p>
+                    <p className="truncate text-sm text-ink-muted">
+                      {log.actorEmail ?? "No autenticado"}
+                    </p>
+                  </div>
+                  <Pill
+                    tone={
+                      log.statusCode !== null && log.statusCode >= 400
+                        ? "rejected"
+                        : "approved"
+                    }
+                  >
+                    {log.statusCode ?? "Registrado"}
+                  </Pill>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       </section>
     </div>

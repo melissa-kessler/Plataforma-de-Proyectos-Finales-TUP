@@ -12,6 +12,7 @@ import { PublicationStatus } from '../publication-statuses/entities/publication-
 import { PublicationStatusName } from '../publication-statuses/publication-statuses.constants';
 import { Technology } from '../technologies/entities/technology.entity';
 import { User, UserRole, UserStatus, type SafeUser } from '../users/entities/user.entity';
+import { AuditLogsService } from '../audit-logs/audit-logs.service';
 import { SaveProjectDto } from './dto/save-project.dto';
 import { SubmitProjectDto } from './dto/submit-project.dto';
 
@@ -37,6 +38,7 @@ export class StudentProjectsService {
     private readonly technologiesRepository: Repository<Technology>,
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
+    private readonly auditLogsService: AuditLogsService,
   ) {}
 
   /** El alumno crea su proyecto. Arranca como borrador y no es público. */
@@ -64,6 +66,26 @@ export class StudentProjectsService {
       }),
     );
 
+    await this.auditLogsService.recordDomainEvent({
+      action: 'project.created',
+      entityType: 'project',
+      entityId: String(project.id),
+      actorId: student.id,
+      actorEmail: student.email,
+      changes: {
+        fields: [
+          'title',
+          'description',
+          'year',
+          'repositoryUrl',
+          'demoUrl',
+          'category',
+          'technologies',
+        ],
+        status: { from: null, to: draft.name },
+      },
+    });
+
     return { id: project.id, status: draft.name };
   }
 
@@ -75,6 +97,24 @@ export class StudentProjectsService {
     }
     const technologies = await this.findTechnologies(dto.technologyIds);
     await this.checkCategory(dto.categoryId);
+    const previousStatus = project.publicationStatus.name;
+    const currentCategoryId = project.category?.id ?? null;
+    const currentTechnologyIds = (project.technologies ?? [])
+      .map((technology) => technology.id)
+      .sort((a, b) => a - b);
+    const requestedTechnologyIds = [...(dto.technologyIds ?? [])].sort(
+      (a, b) => a - b,
+    );
+    const changedFields = [
+      dto.title !== project.title && 'title',
+      dto.description !== project.description && 'description',
+      dto.year !== project.year && 'year',
+      (dto.repositoryUrl ?? null) !== project.repositoryUrl && 'repositoryUrl',
+      (dto.demoUrl ?? null) !== project.demoUrl && 'demoUrl',
+      (dto.categoryId ?? null) !== currentCategoryId && 'category',
+      JSON.stringify(requestedTechnologyIds) !==
+        JSON.stringify(currentTechnologyIds) && 'technologies',
+    ].filter((field): field is string => Boolean(field));
 
     Object.assign(project, {
       title: dto.title,
@@ -97,6 +137,26 @@ export class StudentProjectsService {
     }
     await this.projectsRepository.save(project);
 
+    if (
+      changedFields.length > 0 ||
+      previousStatus !== project.publicationStatus.name
+    ) {
+      await this.auditLogsService.recordDomainEvent({
+        action: 'project.updated',
+        entityType: 'project',
+        entityId: String(project.id),
+        actorId: student.id,
+        actorEmail: student.email,
+        changes: {
+          fields: changedFields,
+          status: {
+            from: previousStatus,
+            to: project.publicationStatus.name,
+          },
+        },
+      });
+    }
+
     return { id: project.id, status: project.publicationStatus.name };
   }
 
@@ -113,6 +173,7 @@ export class StudentProjectsService {
       throw new BadRequestException('Tenés que aceptar la declaración de autoría');
     }
 
+    const previousStatus = project.publicationStatus.name;
     const now = new Date();
     project.publicationStatus = await this.statusRepository.findOneByOrFail({
       name: PublicationStatusName.PENDING,
@@ -120,6 +181,21 @@ export class StudentProjectsService {
     project.authorshipAcceptedAt = now;
     project.submittedAt = now;
     await this.projectsRepository.save(project);
+
+    await this.auditLogsService.recordDomainEvent({
+      action: 'project.submitted',
+      entityType: 'project',
+      entityId: String(project.id),
+      actorId: student.id,
+      actorEmail: student.email,
+      changes: {
+        status: {
+          from: previousStatus,
+          to: project.publicationStatus.name,
+        },
+        authorshipAccepted: true,
+      },
+    });
 
     return { id: project.id, status: project.publicationStatus.name, submittedAt: now };
   }
@@ -150,7 +226,11 @@ export class StudentProjectsService {
   private async findOwn(projectId: number, student: SafeUser) {
     const project = await this.projectsRepository.findOne({
       where: { id: projectId, creator: { id: student.id } },
-      relations: { publicationStatus: true },
+      relations: {
+        publicationStatus: true,
+        category: true,
+        technologies: true,
+      },
     });
     if (!project) {
       throw new NotFoundException('Proyecto no encontrado');

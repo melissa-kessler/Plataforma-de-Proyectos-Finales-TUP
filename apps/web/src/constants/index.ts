@@ -149,6 +149,7 @@ export const ROUTES = {
   adminUsers: "/admin/usuarios",
   editProject: (id: string) => `/mis-proyectos/${id}/editar`,
   adminProjects: "/admin/proyectos",
+  adminLogs: "/admin/logs",
 } as const;
 
 /* ───────────── Navegación por rol ───────────── */
